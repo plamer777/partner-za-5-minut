@@ -1,16 +1,18 @@
-/* Тёплая «домашняя» палитра в духе студии: крем, тёмный шоколад, терракота. */
+/* Фирменная тёмная палитра студии: шоколад #1a140f, тёплый крем, терракота. */
 :root {
-  --bg: #f5efe6;
-  --bg-soft: #efe7da;
-  --card: #fffdf9;
-  --ink: #2b2019;
-  --ink-soft: #6b5d4f;
-  --accent: #c1602f;
-  --accent-dark: #a04e22;
-  --accent-soft: #f3ddcc;
-  --line: #e5d9c8;
-  --good: #4a7c59;
-  --shadow: 0 2px 12px rgba(43, 32, 25, 0.08), 0 8px 28px rgba(43, 32, 25, 0.07);
+  --bg: #1a140f;
+  --bg-soft: #241c15;
+  --card: #271e14;
+  --ink: #f2e8da;
+  --ink-soft: #b5a58f;
+  --accent: #e07a3a;
+  --accent-dark: #b85c22;
+  --accent-text: #f0a468;
+  --accent-soft: #3b2a1a;
+  --sel: #32251a;
+  --line: #3d2f22;
+  --good: #8fca9a;
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.35), 0 8px 28px rgba(0, 0, 0, 0.3);
   --radius: 18px;
 }
 
@@ -42,7 +44,7 @@ h1, h2, h3 { font-family: Georgia, "PT Serif", serif; line-height: 1.2; }
   border: 1px solid var(--line);
 }
 .step-pill.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.step-pill.done { background: var(--accent-soft); color: var(--accent-dark); border-color: var(--accent-soft); }
+.step-pill.done { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-soft); }
 
 .lead { font-size: 1.05rem; color: var(--ink-soft); margin-bottom: 24px; max-width: 640px; }
 .lead strong { color: var(--ink); }
@@ -62,11 +64,11 @@ h2.page-title { font-size: 1.9rem; margin-bottom: 6px; }
 .card h3 { font-size: 1.05rem; margin-bottom: 4px; }
 .card .sub { font-size: 0.83rem; color: var(--ink-soft); }
 
-.card.sel { border-color: var(--accent); box-shadow: var(--shadow); background: #fff7ef; }
+.card.sel { border-color: var(--accent); box-shadow: var(--shadow); background: var(--sel); }
 .card.partner .why { font-size: 0.85rem; color: var(--ink-soft); margin-top: 6px; }
 .score-badge {
   display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em;
-  background: var(--accent-soft); color: var(--accent-dark);
+  background: var(--accent-soft); color: var(--accent-text);
   padding: 2px 10px; border-radius: 999px; margin-top: 10px;
 }
 
@@ -80,9 +82,9 @@ h2.page-title { font-size: 1.9rem; margin-bottom: 6px; }
 .form-block .field-hint { font-size: 0.78rem; color: var(--ink-soft); margin-top: 5px; }
 input[type="text"], textarea {
   width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px;
-  font: inherit; background: #fff; color: var(--ink);
+  font: inherit; background: var(--bg-soft); color: var(--ink);
 }
-input[type="text"]:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+input[type="text"]:focus, textarea:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
 textarea { resize: vertical; min-height: 70px; }
 
 /* ---------- Список найденных мест ---------- */
@@ -93,11 +95,11 @@ textarea { resize: vertical; min-height: 70px; }
   transition: border-color 0.15s, background 0.15s;
 }
 .place:hover { border-color: var(--accent); }
-.place.sel { border-color: var(--accent); background: #fff7ef; }
+.place.sel { border-color: var(--accent); background: var(--sel); }
 .place .pin { font-size: 1.3rem; }
 .place .name { font-weight: 600; }
 .place .meta { font-size: 0.78rem; color: var(--ink-soft); }
-.place .dist { margin-left: auto; font-size: 0.8rem; font-weight: 700; color: var(--accent-dark); white-space: nowrap; }
+.place .dist { margin-left: auto; font-size: 0.8rem; font-weight: 700; color: var(--accent-text); white-space: nowrap; }
 .place.none { font-style: italic; color: var(--ink-soft); }
 
 /* ---------- Кнопки ---------- */
@@ -109,7 +111,7 @@ textarea { resize: vertical; min-height: 70px; }
 }
 .btn:hover { background: var(--accent-dark); transform: translateY(-1px); }
 .btn:disabled { background: var(--line); color: var(--ink-soft); cursor: not-allowed; transform: none; }
-.btn.ghost { background: transparent; color: var(--accent-dark); border: 1.5px solid var(--accent); padding: 10px 24px; font-size: 0.9rem; }
+.btn.ghost { background: transparent; color: var(--accent-text); border: 1.5px solid var(--accent); padding: 10px 24px; font-size: 0.9rem; }
 .btn.ghost:hover { background: var(--accent-soft); }
 .btn-row { display: flex; gap: 12px; align-items: center; margin-top: 22px; flex-wrap: wrap; }
 .back-link { color: var(--ink-soft); text-decoration: none; font-size: 0.9rem; }
@@ -117,7 +119,7 @@ textarea { resize: vertical; min-height: 70px; }
 
 /* ---------- Карточка предложения (виральная) ---------- */
 .proposal-hero { text-align: center; padding: 20px 0 30px; }
-.proposal-hero .kicker { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-dark); font-weight: 700; }
+.proposal-hero .kicker { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-text); font-weight: 700; }
 .proposal-hero h1 { font-size: 2.1rem; margin: 10px 0 6px; }
 .proposal-hero .sub { color: var(--ink-soft); }
 
@@ -133,9 +135,9 @@ textarea { resize: vertical; min-height: 70px; }
 }
 .pitch-card .meta-row { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--ink-soft); margin-top: 14px; }
 
-.viral-cta { text-align: center; margin-top: 34px; padding: 26px; background: var(--ink); color: var(--bg); border-radius: var(--radius); }
-.viral-cta h3 { color: #fff; font-size: 1.3rem; margin-bottom: 6px; }
-.viral-cta p { color: #c9bcae; font-size: 0.9rem; margin-bottom: 16px; }
+.viral-cta { text-align: center; margin-top: 34px; padding: 26px; background: linear-gradient(135deg, var(--accent-soft), #2c1e11); color: var(--ink); border: 1px solid var(--accent); border-radius: var(--radius); }
+.viral-cta h3 { color: var(--ink); font-size: 1.3rem; margin-bottom: 6px; }
+.viral-cta p { color: var(--ink-soft); font-size: 0.9rem; margin-bottom: 16px; }
 .viral-cta .btn { background: var(--accent); }
 
 /* ---------- Служебные ---------- */
@@ -143,7 +145,7 @@ textarea { resize: vertical; min-height: 70px; }
 .loader .spin { display: inline-block; font-size: 2rem; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.error-box { background: #fbeae4; border: 1px solid #ecc4b4; color: #8a3a1d; border-radius: 14px; padding: 16px 20px; margin-bottom: 18px; }
+.error-box { background: #40201a; border: 1px solid #6b3524; color: #f0ab92; border-radius: 14px; padding: 16px 20px; margin-bottom: 18px; }
 
 .toast {
   position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
@@ -152,7 +154,7 @@ textarea { resize: vertical; min-height: 70px; }
 }
 
 .footer-note { margin-top: 60px; text-align: center; font-size: 0.78rem; color: var(--ink-soft); }
-.footer-note a { color: var(--accent-dark); }
+.footer-note a { color: var(--accent-text); }
 
 @media (max-width: 560px) {
   h2.page-title { font-size: 1.5rem; }
