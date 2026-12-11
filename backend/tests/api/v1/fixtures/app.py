@@ -1,0 +1,80 @@
+"""Application fixtures for API endpoint tests."""
+
+from collections.abc import AsyncIterator
+
+import httpx
+import pytest_asyncio
+
+from app.core.container import Container
+from app.core.settings import Settings
+from app.main import create_app
+from tests.helpers.doubles import FakeGeoClient
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def test_container(
+    migrated_test_settings: Settings,
+) -> AsyncIterator[Container]:
+    """Provide a session-scoped container over the test database.
+
+    The container's `init()` seeds the catalog once; mutable tables are
+    truncated per-test by `clean_mutable_tables`.
+
+    Args:
+        migrated_test_settings: Settings of the disposable database.
+
+    Yields:
+        `Container` with a `FakeGeoClient` on the geo boundary.
+    """
+    container = Container(migrated_test_settings, FakeGeoClient())
+    await container.init()
+    yield container
+    await container.aclose()
+
+
+@pytest_asyncio.fixture
+def fake_geo(test_container: Container) -> FakeGeoClient:
+    """Return the scripted geo client inside the test container.
+
+    Args:
+        test_container: Session container with the double on the boundary.
+
+    Returns:
+        The `FakeGeoClient`; tests set its script and read its call log.
+    """
+    geo = test_container.geo_client
+    assert isinstance(geo, FakeGeoClient)
+    # История вызовов сбрасывается на каждый тест — лог общий по сессии.
+    geo.geocode_calls.clear()
+    geo.places_calls.clear()
+    geo.geocode_result = None
+    geo.geocode_error = None
+    geo.places_result = []
+    geo.places_error = None
+    return geo
+
+
+@pytest_asyncio.fixture
+async def http_client(
+    test_container: Container,
+    migrated_test_settings: Settings,
+) -> AsyncIterator[httpx.AsyncClient]:
+    """Provide an HTTP client over the app wired to the test container.
+
+    ASGITransport does not run the lifespan, so the session container is
+    attached to `app.state` directly — the same path `get_container` reads.
+
+    Args:
+        test_container: Session container with the fake geo client.
+        migrated_test_settings: Settings of the disposable database.
+
+    Yields:
+        `httpx.AsyncClient` bound to the ASGI app.
+    """
+    app = create_app(migrated_test_settings)
+    app.state.container = test_container
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        yield client
