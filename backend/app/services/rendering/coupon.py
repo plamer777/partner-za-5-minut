@@ -46,6 +46,7 @@ class CouponRenderer:
         to_label: str,
         contact_text: str | None,
         share_url: str,
+        theme: str = "choco",
     ) -> bytes:
         """Compose the coupon PDF.
 
@@ -55,6 +56,7 @@ class CouponRenderer:
             to_label: Partner business addressed on the proposal.
             contact_text: Optional contact line.
             share_url: Public proposal link encoded into the QR.
+            theme: Card theme id (choco/graphite/ivory/forest).
 
         Returns:
             PDF bytes.
@@ -69,6 +71,7 @@ class CouponRenderer:
             to_label=to_label,
             contact_text=contact_text,
             share_url=share_url,
+            theme=theme,
             qr_data_uri=qr_data_uri,
             font_dir=self._font_dir.as_uri(),
         )

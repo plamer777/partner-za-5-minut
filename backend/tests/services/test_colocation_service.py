@@ -3,17 +3,16 @@
 import pytest
 from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.persistence.repositories import (
-    CatalogRepository,
     ColocationRepository,
+    PoiRepository,
 )
-from app.services.colocation_service import ColocationService
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from tests.helpers.overpass import (
-    NEAR_POIS_TOTAL,
-    count_reply,
+    colocation_service,
     fast_colocation_settings,
+    poi_reply,
     scripted_client,
     unavailable_reply,
 )
@@ -24,44 +23,50 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 async def test_refresh_stores_measured_pairs(test_engine, migrated_test_settings):
     session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
     async with session_factory() as session:
-        service = ColocationService(
-            config=fast_colocation_settings(migrated_test_settings),
-            catalog_repo=CatalogRepository(session),
-            colocation_repo=ColocationRepository(session),
-            http_client=scripted_client(count_reply),
+        service = colocation_service(
+            fast_colocation_settings(migrated_test_settings),
+            session,
+            scripted_client(poi_reply),
         )
         written = await service.refresh()
 
-        rows = await ColocationRepository(session).list_by_from("salon")
+        # Scripted POIs: 1 of 4 salons has a cafe within 300 m → 25%;
+        # the only cafe has a salon nearby → 100%.
+        salon_rows = await ColocationRepository(session).list_by_from("salon")
+        coffee_rows = await ColocationRepository(session).list_by_from("coffee")
+        poi_count = await PoiRepository(session).count_pois("salon", "msk")
+
     assert written > 0
-    assert all(row.pct == NEAR_POIS_TOTAL for row in rows)
+    assert [(r.to_slug, r.pct) for r in salon_rows] == [("coffee", 25)]
+    assert [(r.to_slug, r.pct) for r in coffee_rows] == [("salon", 100)]
+    assert poi_count == 4
 
 
 async def test_refresh_failure_writes_nothing(test_engine, migrated_test_settings):
     session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
     async with session_factory() as session:
         repo = ColocationRepository(session)
-        service = ColocationService(
-            config=fast_colocation_settings(migrated_test_settings),
-            catalog_repo=CatalogRepository(session),
-            colocation_repo=repo,
-            http_client=scripted_client(unavailable_reply),
+        poi_repo = PoiRepository(session)
+        service = colocation_service(
+            fast_colocation_settings(migrated_test_settings),
+            session,
+            scripted_client(unavailable_reply),
         )
         with pytest.raises(ExternalServiceError):
             await service.refresh()
 
         assert await repo.list_by_from("salon") == []
+        assert await poi_repo.count_pois("salon", "msk") == 0
 
 
 async def test_is_stale_states(test_engine, migrated_test_settings):
     session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
     async with session_factory() as session:
         repo = ColocationRepository(session)
-        service = ColocationService(
-            config=fast_colocation_settings(migrated_test_settings),
-            catalog_repo=CatalogRepository(session),
-            colocation_repo=repo,
-            http_client=scripted_client(count_reply),
+        service = colocation_service(
+            fast_colocation_settings(migrated_test_settings),
+            session,
+            scripted_client(poi_reply),
         )
 
         assert await service.is_stale() is True
@@ -69,11 +74,25 @@ async def test_is_stale_states(test_engine, migrated_test_settings):
         assert await service.is_stale() is False
 
 
-async def test_score_map_averages_cities(test_engine):
+async def test_stats_map_averages_cities(test_engine):
     session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
     async with session_factory() as session:
         repo = ColocationRepository(session)
         await repo.upsert("salon", "coffee", "msk", 100, 25)
         await repo.upsert("salon", "coffee", "ekb", 100, 75)
 
-        assert await repo.score_map("salon") == {"coffee": 50}
+        assert await repo.stats_map("salon") == {"coffee": (50, 200)}
+
+
+async def test_count_adjacent_respects_radius(test_engine):
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
+    async with session_factory() as session:
+        repo = PoiRepository(session)
+        await repo.replace_pois(
+            "msk", "salon", [(55.70, 37.60), (55.80, 37.55)]
+        )
+        # ~128 m from the first salon, ~5.5 km from the second.
+        await repo.replace_pois("msk", "coffee", [(55.701, 37.601)])
+
+        assert await repo.count_adjacent("salon", "coffee", "msk", 300) == 1
+        assert await repo.count_adjacent("salon", "coffee", "msk", 100) == 0

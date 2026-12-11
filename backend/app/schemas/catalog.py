@@ -22,6 +22,8 @@ class PartnerOut(BaseModel):
     emoji: str
     why: str
     score: int
+    measured_pct: int | None = None
+    measured_total: int | None = None
 
 
 class MechanicOut(BaseModel):

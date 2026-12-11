@@ -7,12 +7,20 @@ shape and retry logic without the network.
 
 import httpx
 from app.core.settings import Settings
+from app.infrastructure.persistence.repositories import (
+    CatalogRepository,
+    ColocationRepository,
+    PoiRepository,
+)
+from app.services.colocation_service import ColocationService
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .data import TEST_COLOCATION_CITIES
 
-# Scripted reply values: every from-POI count is 100, every near-count 25.
-ALL_POIS_TOTAL = 100
-NEAR_POIS_TOTAL = 25
+# Scripted POI sets: 4 salons, 1 coffee placed near the first salon
+# (~140 m north-east) — a quarter of salons has a cafe within 300 m.
+SALON_POIS = [(55.70, 37.60), (55.75, 37.65), (55.80, 37.55), (55.60, 37.70)]
+COFFEE_POIS = [(55.701, 37.601)]
 
 
 def fast_colocation_settings(config: Settings) -> Settings:
@@ -47,18 +55,47 @@ def scripted_client(handler) -> httpx.AsyncClient:
     )
 
 
-def count_reply(request: httpx.Request) -> httpx.Response:
-    """Reply 100 for all-POI counts and 25 for near-counts.
+def colocation_service(
+    config: Settings, session: AsyncSession, client: httpx.AsyncClient
+) -> ColocationService:
+    """Assemble the collection service on a test session and transport.
+
+    Args:
+        config: Test settings.
+        session: Open async session.
+        client: Script-transported AsyncClient.
+
+    Returns:
+        Wired ColocationService.
+    """
+    return ColocationService(
+        config=config,
+        catalog_repo=CatalogRepository(session),
+        colocation_repo=ColocationRepository(session),
+        poi_repo=PoiRepository(session),
+        http_client=client,
+    )
+
+
+def poi_reply(request: httpx.Request) -> httpx.Response:
+    """Answer `out center` queries with scripted coordinates.
 
     Args:
         request: Captured request holding the Overpass query.
 
     Returns:
-        Synthetic Overpass count response.
+        Elements carrying lat/lon, keyed by the query's tag signature.
     """
     body = request.content.decode()
-    total = NEAR_POIS_TOTAL if ".src" in body else ALL_POIS_TOTAL
-    return httpx.Response(200, json={"elements": [{"tags": {"total": str(total)}}]})
+    if '"shop"="hairdresser"' in body and '"shop"="beauty"' in body:
+        points = SALON_POIS
+    elif '"amenity"="cafe"' in body and '"restaurant"' not in body:
+        points = COFFEE_POIS
+    else:
+        points = []
+
+    elements = [{"type": "node", "lat": lat, "lon": lon} for lat, lon in points]
+    return httpx.Response(200, json={"elements": elements})
 
 
 def unavailable_reply(_request: httpx.Request) -> httpx.Response:

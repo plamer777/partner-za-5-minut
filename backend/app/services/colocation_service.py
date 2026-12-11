@@ -2,9 +2,17 @@
 
 For each catalog pair (from → to) the service answers: "in what share of
 cases does a from-business have a to-business within RADIUS m?" — an
-objective proxy for shared foot traffic. Collected per city by the
-scheduled Celery task; catalog scores fall back to curated values when
-no measurement exists.
+objective proxy for shared foot traffic.
+
+Queries are deliberately cheap: heavy `around` counts over a whole-city
+bbox exhaust the public mirrors' rate limits in minutes. Instead the
+service downloads each niche's POI coordinates once per city
+(`out center`), stores them in `niche_pois` and lets Postgres count
+adjacency with an index-assisted bounding-box prefilter — nothing large
+is held in memory and raw points stay reusable for re-runs.
+
+Collected per city by the scheduled Celery task; catalog scores fall
+back to curated values when no measurement exists.
 """
 
 import asyncio
@@ -18,6 +26,7 @@ from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
+    PoiRepository,
 )
 
 logger = logging.getLogger(__name__)
@@ -32,6 +41,7 @@ class ColocationService:
         config: Settings,
         catalog_repo: CatalogRepository,
         colocation_repo: ColocationRepository,
+        poi_repo: PoiRepository,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         """Wire repositories, settings and an optional injected client.
@@ -40,11 +50,13 @@ class ColocationService:
             config: App settings (cities, radius, retry policy, mirrors).
             catalog_repo: Source of synergy pairs to measure.
             colocation_repo: Storage of measurements.
+            poi_repo: Storage and matching of raw POI coordinates.
             http_client: Async HTTP client override (tests).
         """
         self._config = config
         self._catalog_repo = catalog_repo
         self._colocation_repo = colocation_repo
+        self._poi_repo = poi_repo
         self._http = http_client
 
     async def is_stale(self) -> bool:
@@ -66,78 +78,117 @@ class ColocationService:
     async def refresh(self) -> int:
         """Measure every catalog pair in every city and persist results.
 
+        Downloads each niche's POIs once per city, stores them, then
+        counts pair adjacency via SQL.
+
         Returns:
             Count of stored measurements.
         """
         pairs = await self._catalog_repo.list_all_fits()
-        cities = self._config.COLOCATION_CITIES
+        pairs_by_from = self._group_pairs(pairs)
+        slugs = set(pairs_by_from)
+        for to_slugs in pairs_by_from.values():
+            slugs.update(to_slugs)
+
         written = 0
+        for city, bbox in self._config.COLOCATION_CITIES.items():
+            await self._download_city_pois(city, slugs, bbox)
 
-        for city, bbox in cities.items():
-            totals: dict[str, int] = {}
-            for _fit, from_slug, to_slug in pairs:
-                if (
-                    from_slug not in NICHE_OSM_TAGS
-                    or to_slug not in NICHE_OSM_TAGS
-                ):
-                    continue
-
-                if from_slug not in totals:
-                    totals[from_slug] = await self._count_all(from_slug, bbox)
-                    await asyncio.sleep(self._config.COLOCATION_REQUEST_PAUSE_S)
-
-                total = totals[from_slug]
+            for from_slug, to_slugs in pairs_by_from.items():
+                total = await self._poi_repo.count_pois(from_slug, city)
                 if total == 0:
                     continue
 
-                near = await self._count_near(from_slug, to_slug, bbox)
-                await self._colocation_repo.upsert(
-                    from_slug, to_slug, city, total, near
-                )
-                written += 1
-                logger.info(
-                    "colocation %s->%s %s: %s/%s", from_slug, to_slug, city, near, total
-                )
-                await asyncio.sleep(self._config.COLOCATION_REQUEST_PAUSE_S)
+                for to_slug in to_slugs:
+                    # An empty target set is "no data", not a zero measurement.
+                    if await self._poi_repo.count_pois(to_slug, city) == 0:
+                        continue
+
+                    near = await self._poi_repo.count_adjacent(
+                        from_slug,
+                        to_slug,
+                        city,
+                        self._config.COLOCATION_RADIUS_M,
+                    )
+                    await self._colocation_repo.upsert(
+                        from_slug, to_slug, city, total, near
+                    )
+                    written += 1
+                    logger.info(
+                        "colocation %s->%s %s: %s/%s",
+                        from_slug, to_slug, city, near, total,
+                    )
 
         return written
 
-    async def _count_all(self, slug: str, bbox: tuple) -> int:
-        """Count all POIs of a niche inside the city bbox.
+    def _group_pairs(self, pairs: list) -> dict[str, list[str]]:
+        """Collapse pair rows into from_slug → tagged to_slugs.
+
+        Args:
+            pairs: (fit, from_slug, to_slug) tuples of the catalog.
+
+        Returns:
+            from_slug → to_slugs where both sides have OSM tags.
+        """
+        grouped: dict[str, list[str]] = {}
+        for _fit, from_slug, to_slug in pairs:
+            if from_slug not in NICHE_OSM_TAGS or to_slug not in NICHE_OSM_TAGS:
+                continue
+            grouped.setdefault(from_slug, []).append(to_slug)
+        return grouped
+
+    async def _download_city_pois(
+        self, city: str, slugs: set[str], bbox: tuple
+    ) -> None:
+        """Refresh the stored POI set of every needed niche in a city.
+
+        Args:
+            city: City key (row marker).
+            slugs: Niche slugs participating in catalog pairs.
+            bbox: City bbox (s, w, n, e).
+        """
+        for slug in sorted(slugs):
+            points = await self._fetch_pois(slug, bbox)
+            stored = await self._poi_repo.replace_pois(city, slug, points)
+            logger.info("poi %s %s: %s points", slug, city, stored)
+            await asyncio.sleep(self._config.COLOCATION_REQUEST_PAUSE_S)
+
+    async def _fetch_pois(
+        self, slug: str, bbox: tuple
+    ) -> list[tuple[float, float]]:
+        """Fetch coordinates of all POIs of a niche inside the bbox.
 
         Args:
             slug: Niche slug (mapped via NICHE_OSM_TAGS).
             bbox: City bbox (s, w, n, e).
 
         Returns:
-            Element count reported by Overpass `out count`.
+            (lat, lon) list; ways/relations resolve via `out center`.
         """
         query = (
-            f"[out:json][timeout:120];({self._tag_filter(slug, bbox)});out count;"
+            f"[out:json][timeout:120];({self._tag_filter(slug, bbox)});out center;"
         )
         elements = await self._overpass(query)
-        return int(elements[0]["tags"]["total"]) if elements else 0
+        return [
+            point for e in elements if (point := self._point(e)) is not None
+        ]
 
-    async def _count_near(self, from_slug: str, to_slug: str, bbox: tuple) -> int:
-        """Count from-POIs having at least one to-POI within the radius.
+    @staticmethod
+    def _point(element: dict) -> tuple[float, float] | None:
+        """Extract a (lat, lon) coordinate from an Overpass element.
 
         Args:
-            from_slug: Source niche slug.
-            to_slug: Partner niche slug.
-            bbox: City bbox (s, w, n, e).
+            element: Parsed element (node or way/relation center).
 
         Returns:
-            Element count reported by Overpass `out count`.
+            Coordinate or None when the element carries no geometry.
         """
-        query = (
-            "[out:json][timeout:120];"
-            f"({self._tag_filter(from_slug, bbox)})->.src;"
-            f"({self._tag_filter(to_slug, bbox)})->.dst;"
-            f"nwr.src(around.dst:{self._config.COLOCATION_RADIUS_M});"
-            "out count;"
-        )
-        elements = await self._overpass(query)
-        return int(elements[0]["tags"]["total"]) if elements else 0
+        if "lat" in element and "lon" in element:
+            return (element["lat"], element["lon"])
+        center = element.get("center")
+        if center and "lat" in center and "lon" in center:
+            return (center["lat"], center["lon"])
+        return None
 
     async def _overpass(self, query: str) -> list[dict]:
         """Run an Overpass query across mirrors with retry/backoff.

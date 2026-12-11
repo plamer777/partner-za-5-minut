@@ -13,7 +13,7 @@ from minio import Minio
 from minio.error import S3Error
 
 from app.core.settings import Settings
-from app.domain.exceptions import ExternalServiceError
+from app.domain.exceptions import ExternalServiceError, NotFoundError
 from app.infrastructure.storage.client import ObjectStorage
 
 logger = logging.getLogger(__name__)
@@ -93,7 +93,11 @@ class MinioStorage(ObjectStorage):
             )
             data = await asyncio.to_thread(response.read)
             content_type = response.headers.get("content-type", "application/octet-stream")
-        except (OSError, S3Error) as exc:
+        except S3Error as exc:
+            if exc.code == "NoSuchKey":
+                raise NotFoundError("logo", key) from exc
+            raise ExternalServiceError("minio", exc) from exc
+        except OSError as exc:
             raise ExternalServiceError("minio", exc) from exc
         finally:
             if response is not None:

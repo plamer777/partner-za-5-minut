@@ -54,16 +54,19 @@ class CatalogService:
             raise NotFoundError("niche", niche_slug)
 
         fits = await self._catalog_repo.list_partner_fits(niche.id)
-        measured = await self._colocation_repo.score_map(niche_slug)
+        measured = await self._colocation_repo.stats_map(niche_slug)
         pairs = [
             PartnerOut(
                 slug=to.slug,
                 name=to.name,
                 emoji=to.emoji,
                 why=fit.why,
-                score=measured.get(to.slug, fit.score),
+                score=stat[0] if stat else fit.score,
+                measured_pct=stat[0] if stat else None,
+                measured_total=stat[1] if stat else None,
             )
             for fit, to in fits
+            for stat in (measured.get(to.slug),)
         ]
         # Measured rows must keep the "best first" ordering too.
         if measured:

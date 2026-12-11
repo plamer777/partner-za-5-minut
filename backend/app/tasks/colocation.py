@@ -10,6 +10,7 @@ from app.core.settings import settings
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
+    PoiRepository,
 )
 from app.services.colocation_service import ColocationService
 from app.tasks.celery_app import celery_app
@@ -43,6 +44,7 @@ async def _run() -> dict:
                 config=settings,
                 catalog_repo=CatalogRepository(session),
                 colocation_repo=ColocationRepository(session),
+                poi_repo=PoiRepository(session),
             )
             if not await service.is_stale():
                 return {"status": "skipped", "written": 0}

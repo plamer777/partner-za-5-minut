@@ -70,6 +70,9 @@ async def test_partners_prefer_measured_score(
     assert response.status_code == 200
     partners = {p["slug"]: p for p in response.json()}
     assert partners["coffee"]["score"] == 33
+    assert partners["coffee"]["measured_pct"] == 33
+    assert partners["coffee"]["measured_total"] == 100
+    assert partners["flowers"]["measured_pct"] is None
 
 
 async def test_mechanics_for_known_pair(http_client: httpx.AsyncClient) -> None:

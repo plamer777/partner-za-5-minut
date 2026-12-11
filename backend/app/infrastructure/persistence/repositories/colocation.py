@@ -68,27 +68,27 @@ class ColocationRepository:
         await self._session.refresh(row)
         return row
 
-    async def score_map(self, from_slug: str) -> dict[str, int]:
+    async def stats_map(self, from_slug: str) -> dict[str, tuple[int, int]]:
         """Aggregate measured adjacency per partner across cities.
 
         Args:
             from_slug: Source niche slug.
 
         Returns:
-            to_slug → weighted pct over all measured cities.
+            to_slug → (weighted pct, summed sample size) over all cities.
         """
         rows = await self.list_by_from(from_slug)
         by_pair: dict[str, list[tuple[int, int]]] = {}
         for row in rows:
             by_pair.setdefault(row.to_slug, []).append((row.near, row.total))
 
-        scores = {}
+        stats = {}
         for to_slug, samples in by_pair.items():
             near = sum(n for n, _ in samples)
             total = sum(t for _, t in samples)
             if total:
-                scores[to_slug] = min(100, round(100 * near / total))
-        return scores
+                stats[to_slug] = (min(100, round(100 * near / total)), total)
+        return stats
 
     async def freshest(self) -> datetime | None:
         """Return the newest measurement timestamp.

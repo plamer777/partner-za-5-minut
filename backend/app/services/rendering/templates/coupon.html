@@ -15,41 +15,71 @@
   @page { size: A5 landscape; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: "DejaVu", sans-serif; }
+
+  /* Print-friendly palettes: light card, theme accent for identity. */
+  .coupon { --accent: #8c5a28; --accent-ink: #6b441f; --accent-soft: #f3e7d7; }
+  .coupon.t-graphite { --accent: #33507d; --accent-ink: #2a4066; --accent-soft: #dde5f2; }
+  .coupon.t-ivory    { --accent: #b06a2c; --accent-ink: #8a5a2b; --accent-soft: #f0e2cf; }
+  .coupon.t-forest   { --accent: #3a6b4c; --accent-ink: #2d5540; --accent-soft: #dfe9e0; }
+
   .coupon {
     position: relative;
     width: 210mm; height: 148mm;
     color: #3c2819;
   }
   .frame {
-    position: absolute; top: 10mm; left: 10mm; right: 10mm; bottom: 10mm;
-    border: 1.2mm solid #8c5a28; border-radius: 6mm;
-    padding: 10mm 12mm;
+    position: absolute; top: 9mm; left: 9mm; right: 9mm; bottom: 9mm;
+    border: 1.4mm solid var(--accent); border-radius: 6mm;
+    background: #fffdf9;
   }
-  .title { font-size: 24pt; font-weight: bold; }
-  .pair { font-size: 10.5pt; color: #6e553c; margin-top: 3mm; }
+  .head {
+    position: absolute; top: 0; left: 0; right: 0; height: 26mm;
+    background: var(--accent-soft);
+    border-radius: 4.6mm 4.6mm 0 0;
+    border-bottom: 0.5mm dashed var(--accent);
+    padding: 6mm 14mm 0 14mm;
+  }
+  .title { font-size: 20pt; font-weight: bold; color: var(--accent-ink); }
+  .pair  { font-size: 10pt; color: var(--accent-ink); margin-top: 1.5mm; }
   .offer {
-    font-size: 16pt; font-weight: bold; line-height: 1.35;
-    margin-top: 10mm; width: 118mm;
+    position: absolute; top: 34mm; left: 14mm; width: 115mm;
+    font-size: 15.5pt; font-weight: bold; line-height: 1.35; color: #33210f;
   }
+  .qrbox {
+    position: absolute; right: 13mm; top: 33mm; width: 40mm;
+    text-align: center;
+  }
+  .qrbox .qr-frame {
+    border: 1mm solid var(--accent); border-radius: 3mm;
+    padding: 3mm; background: #ffffff;
+  }
+  .qrbox img { width: 32mm; display: block; }
+  .qrbox .qr-caption { font-size: 7.6pt; color: var(--accent-ink); margin-top: 2mm; line-height: 1.3; }
+  .qrbox .qr-url { font-size: 6.6pt; color: #8a7358; margin-top: 1.2mm; word-wrap: break-word; }
   .footer {
-    position: absolute; left: 12mm; right: 12mm; bottom: 8mm;
-    font-size: 9pt; color: #6e553c;
+    position: absolute; left: 14mm; right: 14mm; bottom: 7mm;
+    font-size: 8.6pt; color: #6e553c;
+    border-top: 0.5mm dashed var(--accent);
+    padding-top: 3mm;
   }
-  .footer .url { margin-top: 2mm; font-size: 8pt; }
-  .qr { position: absolute; right: 12mm; top: 22mm; width: 34mm; }
 </style>
 </head>
 <body>
-  <div class="coupon">
+  <div class="coupon t-{{ theme }}">
     <div class="frame">
-      <div class="title">Купон партнёра</div>
-      <div class="pair">{{ from_label }} совместно с {{ to_label }}</div>
-      <div class="offer">{{ offer_text }}</div>
-      <div class="footer">
-        <div>Предъявите этот купон при оплате.{% if contact_text %} Вопросы: {{ contact_text }}{% endif %}</div>
-        <div class="url">{{ share_url }}</div>
+      <div class="head">
+        <div class="title">Купон партнёра</div>
+        <div class="pair">{{ from_label }} &times; {{ to_label }}</div>
       </div>
-      <img class="qr" src="{{ qr_data_uri }}" alt="QR">
+      <div class="offer">{{ offer_text }}</div>
+      <div class="qrbox">
+        <div class="qr-frame"><img src="{{ qr_data_uri }}" alt="QR"></div>
+        <div class="qr-caption">Наведите камеру —<br>откроется предложение</div>
+        <div class="qr-url">{{ share_url }}</div>
+      </div>
+      <div class="footer">
+        Предъявите этот купон при оплате.{% if contact_text %} Вопросы: {{ contact_text }}{% endif %}
+      </div>
     </div>
   </div>
 </body>

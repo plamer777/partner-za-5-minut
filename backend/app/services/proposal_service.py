@@ -223,6 +223,7 @@ class ProposalService:
             to_label=to_label,
             contact_text=proposal.contact_text,
             share_url=self._share_url(proposal, base_url),
+            theme=proposal.theme,
         )
 
     def _normalize_logo(self, data: bytes) -> bytes:

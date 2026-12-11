@@ -163,7 +163,9 @@ const StepPartners = {
       <div class="nav-row"><back-link to="/" label="Назад к нишам" /></div>
       <step-pills :active="1" />
       <h2 class="page-title">Кому предложить партнёрство</h2>
-      <p class="lead">Эти ниши <strong>делят вашу аудиторию</strong> и не отбирают клиентов. Чем выше метка, тем сильнее связка.</p>
+      <p class="lead">Эти ниши <strong>делят вашу аудиторию</strong> и не отбирают клиентов.
+        Метрика — реальное соседство: замерено по OpenStreetMap, у какой доли бизнесов
+        вашей ниши такой партнёр находится в 300 м.</p>
       <err-box :msg="error" />
       <loader v-if="!partners && !error" />
       <div class="grid" v-if="partners">
@@ -172,7 +174,10 @@ const StepPartners = {
           <span class="emoji">{{ p.emoji }}</span>
           <h3>{{ p.name }}</h3>
           <span class="why">{{ p.why }}</span>
-          <span class="score-badge">связка {{ p.score }}/100</span>
+          <span v-if="p.measured_pct !== null" class="score-badge measured"
+                :title="'Замер OSM: у ' + p.measured_pct + '% бизнесов вашей ниши такой партнёр в 300 м (выборка ' + p.measured_total + ')'">
+            {{ p.measured_pct }}% рядом · замер OSM</span>
+          <span v-else class="score-badge curated">экспертная оценка · {{ p.score }}/100</span>
         </a>
       </div>
     </div>`,

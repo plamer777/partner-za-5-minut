@@ -34,6 +34,10 @@ NICHE_OSM_TAGS: dict[str, list[tuple[str, str]]] = {
     "repair": [("craft", "builder"), ("shop", "paint")],
 }
 
+# Degrees of latitude per metre — constant everywhere on Earth;
+# used by the POI adjacency bounding-box prefilter.
+LAT_DEGREES_PER_M = 1 / 111_320
+
 # Fallback pitch when a pair has no template of its own.
 DEFAULT_PITCH_TEMPLATE = (
     "Здравствуйте! Я {author}, у меня {from_niche}{from_business} по соседству с вами. "
