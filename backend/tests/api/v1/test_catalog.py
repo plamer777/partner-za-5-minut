@@ -1,6 +1,9 @@
 """Tests for catalog endpoints: niches, partner fits, mechanics."""
 
 import httpx
+from app.infrastructure.persistence.repositories import ColocationRepository
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 
 async def test_unknown_niche_partners_returns_404(
@@ -51,6 +54,22 @@ async def test_partners_sorted_by_score(http_client: httpx.AsyncClient) -> None:
     scores = [p["score"] for p in partners]
     assert scores == sorted(scores, reverse=True)
     assert partners[0]["why"], "the fit rationale is required"
+
+
+async def test_partners_prefer_measured_score(
+    http_client: httpx.AsyncClient, test_engine: AsyncEngine
+) -> None:
+    """A measured adjacency overrides the curated fit score."""
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
+    async with session_factory() as session:
+        # Curated score for salon->coffee is 90; measured says 33.
+        await ColocationRepository(session).upsert("salon", "coffee", "msk", 100, 33)
+
+    response = await http_client.get("/api/v1/niches/salon/partners")
+
+    assert response.status_code == 200
+    partners = {p["slug"]: p for p in response.json()}
+    assert partners["coffee"]["score"] == 33
 
 
 async def test_mechanics_for_known_pair(http_client: httpx.AsyncClient) -> None:

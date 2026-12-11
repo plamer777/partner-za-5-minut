@@ -89,6 +89,21 @@ class Settings(BaseSettings):
     # Nominatim reverse-lookup endpoint for POI addresses.
     OSM_NOMINATIM_LOOKUP_URL: str = "https://nominatim.openstreetmap.org/lookup"
 
+    # Co-location measurement (Celery job): share of from-niche POIs with
+    # a to-niche POI inside the radius, per city bbox (s, w, n, e).
+    COLOCATION_RADIUS_M: int = 300
+    COLOCATION_CITIES: dict[str, tuple[float, float, float, float]] = {
+        "moscow": (55.55, 37.3, 55.95, 37.95),
+        "ekb": (56.7, 60.35, 56.95, 60.85),
+    }
+    COLOCATION_STALE_HOURS: int = 24
+    COLOCATION_REQUEST_PAUSE_S: float = 2.0
+    COLOCATION_QUERY_ATTEMPTS: int = 4
+    COLOCATION_RETRY_PAUSE_S: float = 15.0
+
+    # Celery broker (co-location collection job).
+    REDIS_URL: str = "redis://localhost:6379/0"
+
     # MinIO/S3 for proposal logos. Dev defaults match docker-compose.
     S3_ENDPOINT: str = "http://localhost:9000"
     S3_ACCESS_KEY: str = "minioadmin"

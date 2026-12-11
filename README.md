@@ -21,11 +21,12 @@ docker compose up -d --build
 # → http://localhost:8000   (порт переопределяется APP_PORT в .env)
 ```
 
-Поднимаются четыре сервиса: `db` (Postgres 16), `migrate` (Alembic),
+Поднимаются семь сервисов: `db` (Postgres 16), `migrate` (Alembic),
 `rustfs` (S3-совместимое хранилище логотипов; MinIO-образа больше нет
 в публичном Docker Hub — RustFS говорит тем же API), `app` (FastAPI +
-статика фронтенда). База знаний и bucket сидируются при первом старте
-автоматически.
+статика фронтенда), `redis` + `worker` + `beat` (Celery: сбор измерений
+совместимости ниш при старте, если данных нет/устарели, и раз в сутки).
+База знаний и bucket сидируются при первом старте автоматически.
 
 ## Локальная разработка
 
@@ -71,6 +72,7 @@ backend/app/
                    репозиторий), catalog.json + seeder
     geo/           GeoSearchClient (ABC) + OsmClient (Nominatim + Overpass)
     storage/       ObjectStorage (ABC) + MinioStorage (S3: RustFS/MinIO)
+  tasks/           Celery app + задача refresh_colocations (beat: daily)
   core/            settings.py, container.py (композиционный корень)
 migrations/        Alembic (async)
 ```
@@ -79,15 +81,20 @@ migrations/        Alembic (async)
 `httpx.AsyncClient`, async Alembic). Фронтенд отдаётся как статика
 тем же процессом.
 
-Данные двух слоёв: **база знаний** (ниши, матрица синергий, механики,
+Данные трёх слоёв: **база знаний** (ниши, матрица синергий, механики,
 шаблоны питчей) — курируемый контент в `catalog.json`; **геоданные** —
 живые, из OpenStreetMap (Nominatim геокодит адрес, Overpass ищет бизнесы
-в радиусе; цепочка зеркал с fallback, ответы кэшируются в `geo_cache`).
+в радиусе; цепочка зеркал с fallback, ответы кэшируются в `geo_cache`);
+**измерения** — Celery-задача считает реальное соседство пар ниш по
+Overpass (доля точек ниши А, у которых в 300 м есть ниша Б, по городам)
+и пишет в `niche_colocations`; `/niches/{slug}/partners` отдаёт
+измеренный score вместо курируемого, когда измерение свежее (fallback —
+каталожная оценка).
 
 ## Проверки
 
 ```bash
-uv run pytest                 # 19 тестов; Postgres — одноразовый testcontainer
+uv run pytest                 # 33 теста; Postgres — одноразовый testcontainer
 uv run quality-gate all       # ruff, pylint, pyright, import-linter,
                               # semgrep, complexipy и др.
 ```

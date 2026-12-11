@@ -8,6 +8,7 @@ from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.geo.osm_client import OsmClient
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
+    ColocationRepository,
     GeoCacheRepository,
     ProposalRepository,
 )
@@ -68,7 +69,9 @@ class Container:
         Returns:
             Ready catalog use case.
         """
-        return CatalogService(CatalogRepository(session))
+        return CatalogService(
+            CatalogRepository(session), ColocationRepository(session)
+        )
 
     def proposal_service(self, session: AsyncSession) -> ProposalService:
         """Build ProposalService for the session.

@@ -1,6 +1,7 @@
 """ORM models, one entity per file; re-exported for stable import paths."""
 
 from app.infrastructure.persistence.models.base import utcnow
+from app.infrastructure.persistence.models.colocation import NicheColocation
 from app.infrastructure.persistence.models.geo_cache import GeoCache
 from app.infrastructure.persistence.models.mechanic import FitMechanic, Mechanic
 from app.infrastructure.persistence.models.niche import Niche
@@ -12,6 +13,7 @@ __all__ = [
     "GeoCache",
     "Mechanic",
     "Niche",
+    "NicheColocation",
     "PartnerFit",
     "Proposal",
     "utcnow",

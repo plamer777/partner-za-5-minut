@@ -1,20 +1,29 @@
 """Catalog use cases: niches, partner fits, mechanics."""
 
 from app.domain.exceptions import NotFoundError
-from app.infrastructure.persistence.repositories import CatalogRepository
+from app.infrastructure.persistence.repositories import (
+    CatalogRepository,
+    ColocationRepository,
+)
 from app.schemas.catalog import MechanicOut, NicheOut, PartnerOut
 
 
 class CatalogService:
     """Serves the niche catalog and wizard recommendations."""
 
-    def __init__(self, catalog_repo: CatalogRepository) -> None:
-        """Wire the service to the catalog repository.
+    def __init__(
+        self,
+        catalog_repo: CatalogRepository,
+        colocation_repo: ColocationRepository,
+    ) -> None:
+        """Wire the service to the catalog and colocation repositories.
 
         Args:
             catalog_repo: Catalog repository of the request.
+            colocation_repo: Measured adjacency of the request.
         """
         self._catalog_repo = catalog_repo
+        self._colocation_repo = colocation_repo
 
     async def list_niches(self) -> list[NicheOut]:
         """List all niches for the wizard's first step.
@@ -45,16 +54,21 @@ class CatalogService:
             raise NotFoundError("niche", niche_slug)
 
         fits = await self._catalog_repo.list_partner_fits(niche.id)
-        return [
+        measured = await self._colocation_repo.score_map(niche_slug)
+        pairs = [
             PartnerOut(
                 slug=to.slug,
                 name=to.name,
                 emoji=to.emoji,
                 why=fit.why,
-                score=fit.score,
+                score=measured.get(to.slug, fit.score),
             )
             for fit, to in fits
         ]
+        # Measured rows must keep the "best first" ordering too.
+        if measured:
+            pairs.sort(key=lambda p: p.score, reverse=True)
+        return pairs
 
     async def list_mechanics(self, from_slug: str, to_slug: str) -> list[MechanicOut]:
         """List mechanics recommended for a niche pair.

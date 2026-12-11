@@ -49,6 +49,20 @@ class CatalogRepository:
         result = await self._session.exec(select(Niche).where(Niche.slug == slug))
         return result.first()
 
+    async def list_all_fits(self) -> list[tuple[PartnerFit, str, str]]:
+        """List every synergy pair with both niche slugs.
+
+        Returns:
+            (PartnerFit, from_slug, to_slug) triples.
+        """
+        to_niche = Niche.__table__.alias("to_niche")
+        result = await self._session.exec(
+            select(PartnerFit, Niche.slug, to_niche.c.slug)
+            .join(Niche, PartnerFit.from_niche_id == Niche.id)
+            .join(to_niche, PartnerFit.to_niche_id == to_niche.c.id)
+        )
+        return [(fit, from_slug, to_slug) for fit, from_slug, to_slug in result.all()]
+
     async def find_partner_fit(
         self, from_niche_id: int, to_niche_id: int
     ) -> PartnerFit | None:

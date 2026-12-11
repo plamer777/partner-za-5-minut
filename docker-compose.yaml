@@ -14,6 +14,7 @@ x-app-env: &app-env
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env or env}
   S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env or env}
   S3_BUCKET: ${S3_BUCKET:-proposal-assets}
+  REDIS_URL: redis://redis:6379/0
 
 services:
   db:
@@ -64,6 +65,47 @@ services:
       timeout: 3s
       retries: 10
 
+  # Broker for the scheduled co-location collector.
+  redis:
+    image: redis:7-alpine
+    container_name: partnerfinder-redis
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Measures niche adjacency from OSM when missing/stale, then daily.
+  worker:
+    build: .
+    command: celery -A app.tasks.celery_app worker --loglevel=info
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  beat:
+    build: .
+    command: celery -A app.tasks.celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
   app:
     build: .
     env_file:
@@ -83,3 +125,4 @@ services:
 volumes:
   pgdata:
   s3data:
+  redisdata:
