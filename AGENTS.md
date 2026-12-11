@@ -50,9 +50,9 @@ uv run quality-gate all                # полный прогон перед з
 - `backend/app/infrastructure/geo` — `GeoSearchClient` (ABC) + `OsmClient`
 - `backend/app/core/settings.py` — единый модуль настроек и констант
 - `backend/app/core/container.py` — `Container`, композиционный корень
-- `backend/app/domain` — доменные исключения (без импортов фреймворков)
+- `backend/app/domain` — доменные исключения (наследуют `HTTPException`)
 - `backend/app/schemas` — Pydantic DTO запросов/ответов
-- `backend/migrations` — Alembic (sync, psycopg); `backend/main.py` — вход
+- `backend/migrations` — Alembic (async, asyncpg); `backend/main.py` — вход
 - `backend/tests` — зеркалит `backend/app/`; `fixtures/` и `helpers/` — пакеты
 
 ## Архитектурные конвенции
@@ -70,11 +70,16 @@ uv run quality-gate all                # полный прогон перед з
 - Создание экземпляров основных классов — только в `Container`
   (`app/core/container.py`) и внутри фабрик. Не `X()` в месте использования.
 - Настройки и константы — `UPPER_CASE` поля в `app/core/settings.py`.
-- Sync по умолчанию: sync engine/SQLModel, sync `httpx.Client`, sync
-  эндпоинты — FastAPI сам уводит их в тредпул; async только там, где есть
-  настоящая async-реализация.
+- Стек полностью async: `asyncpg` + `sqlmodel.ext.asyncio.session`,
+  `httpx.AsyncClient`, async-эндпоинты и async Alembic. Sync I/O внутри
+  async-путей запрещён — сначала настоящая async-реализация.
 - API-слой тонкий: endpoint → service → repository. Бизнес-правила —
   в services, SQL — в repositories.
+- Ошибки — доменные исключения, наследующие `fastapi.HTTPException`
+  (`NotFoundError`→404, `ExternalServiceError`→502): стандартный обработчик
+  FastAPI отдаёт код сам, catch-all в `main.py` закрывает 500.
+- Код, docstrings, сообщения ошибок — только на английском; русский живёт
+  в данных (catalog.json, шаблоны питчей) и во фронтенд-строках.
 - Тесты — против векторов и failure modes: негативные сценарии пишутся
   первыми (см. `docs/PLAN.md`, раздел «Тестовая матрица»). Проверяем не
   «вернулась ли ошибка», а «не произошёл ли запрещённый эффект».

@@ -6,6 +6,7 @@ single importable source of configuration — import it where needed.
 
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -51,7 +52,10 @@ class Settings(BaseSettings):
 
     # Containers need external binding; locally overridden via .env.
     API_HOST: str = "0.0.0.0"  # noqa: S104
-    API_PORT: int = 8000
+    # PaaS hostings (Render, Railway, Fly) inject the port as PORT.
+    API_PORT: int = Field(
+        default=8000, validation_alias=AliasChoices("API_PORT", "PORT")
+    )
 
     DB_HOST: str = "localhost"
     DB_PORT: int = 5432

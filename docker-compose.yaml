@@ -4,7 +4,9 @@
 # Секреты живут в .env (gitignore) — никогда в этом файле.
 x-app-env: &app-env
   API_HOST: 0.0.0.0
+  API_PORT: 8000
   DB_HOST: db
+  DB_PORT: 5432
   DB_USER: ${DB_USER:?set DB_USER in .env or env}
   DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env or env}
   DB_NAME: ${DB_NAME:?set DB_NAME in .env or env}
@@ -18,7 +20,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env or env}
       POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env or env}
     ports:
-      - "5433:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -46,7 +48,7 @@ services:
         required: false
     environment: *app-env
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy

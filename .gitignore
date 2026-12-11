@@ -27,3 +27,7 @@ htmlcov/
 
 # OS
 .DS_Store
+
+# Tooling artifacts
+.playwright-mcp/
+.complexipy_cache/
