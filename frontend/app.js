@@ -1,7 +1,7 @@
 /* «Партнёр за 5 минут» — мастер кросс-маркетингового предложения.
    Vue 3 + vue-router через CDN, без сборки. API — FastAPI на том же хосте. */
 
-const { createApp, ref, computed, onMounted } = Vue;
+const { createApp, ref, computed, onMounted, watch } = Vue;
 const { createRouter, createWebHashHistory } = VueRouter;
 
 const api = {
@@ -140,7 +140,9 @@ const StepPartners = {
   setup(props) {
     const partners = ref(null);
     const error = ref("");
-    onMounted(async () => {
+    const load = async () => {
+      partners.value = null;
+      error.value = "";
       try {
         partners.value = await api.get(`/niches/${props.from}/partners`);
       } catch (e) {
@@ -148,7 +150,10 @@ const StepPartners = {
           ? "Такой ниши нет — начните с выбора на первом шаге."
           : "Не удалось загрузить связки. Обновите страницу.";
       }
-    });
+    };
+    onMounted(load);
+    // Router переиспользует компонент при смене параметра — перезагружаем.
+    watch(() => props.from, load);
     const pick = (p) => { wizard.to = p; };
     return { partners, error, pick };
   },
@@ -180,7 +185,9 @@ const StepMechanics = {
   setup(props) {
     const mechanics = ref(null);
     const error = ref("");
-    onMounted(async () => {
+    const load = async () => {
+      mechanics.value = null;
+      error.value = "";
       try {
         mechanics.value = await api.get(`/mechanics?from_slug=${props.from}&to_slug=${props.to}`);
       } catch (e) {
@@ -188,7 +195,9 @@ const StepMechanics = {
           ? "Для этой пары нет готовых механик — выберите другую."
           : "Не удалось загрузить механики. Обновите страницу.";
       }
-    });
+    };
+    onMounted(load);
+    watch(() => [props.from, props.to], load);
     const pick = (m) => { wizard.mechanic = m; };
     return { mechanics, error, pick };
   },
@@ -384,13 +393,18 @@ const ProposalPage = {
     const card = ref(null);
     const error = ref("");
     const toast = ref("");
-    onMounted(async () => {
+    const load = async () => {
+      card.value = null;
+      error.value = "";
       try {
         card.value = await api.get("/proposals/" + props.id);
       } catch (e) {
         error.value = "Предложение не найдено — возможно, ссылка устарела.";
       }
-    });
+    };
+    onMounted(load);
+    // Роут /p/:id переиспользует компонент — при смене id перезагружаем.
+    watch(() => props.id, load);
     const link = computed(() => location.origin + "/#" + "/p/" + props.id);
     const copy = async () => {
       try {
