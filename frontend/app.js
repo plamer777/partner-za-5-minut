@@ -19,7 +19,21 @@ const api = {
     if (!r.ok) throw Object.assign(new Error("request failed"), { status: r.status });
     return r.json();
   },
+  async upload(path, file) {
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch("/api/v1" + path, { method: "POST", body: fd });
+    if (!r.ok) throw Object.assign(new Error("upload failed"), { status: r.status });
+  },
 };
+
+/* Пресеты оформления карточки предложения. */
+const THEMES = [
+  { id: "choco", name: "Шоколад", color: "#271e14" },
+  { id: "graphite", name: "Графит", color: "#20242c" },
+  { id: "ivory", name: "Слоновая кость", color: "#f7f1e4" },
+  { id: "forest", name: "Лес", color: "#1e2a21" },
+];
 
 /* Выборы мастера между шагами (чтобы не дёргать API повторно). */
 const wizard = { from: null, to: null, mechanic: null, place: null };
@@ -211,9 +225,25 @@ const StepOffer = {
     const selected = ref(null);
     const offer = ref(wizard.mechanic ? wizard.mechanic.default_offer : "");
     const author = ref("");
+    const fromBusiness = ref("");
+    const contact = ref("");
+    const theme = ref("choco");
+    const logoFile = ref(null);
+    const logoPreview = ref(null);
     const error = ref("");
     const sending = ref(false);
     const router = VueRouter.useRouter();
+
+    const onLogo = (e) => {
+      const file = e.target.files[0];
+      logoFile.value = file || null;
+      logoPreview.value = null;
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => { logoPreview.value = reader.result; };
+        reader.readAsDataURL(file);
+      }
+    };
 
     const search = async () => {
       if (address.value.trim().length < 3 || searching.value) return;
@@ -248,8 +278,14 @@ const StepOffer = {
           to_business_name: selected.value ? selected.value.name : null,
           to_business_address: selected.value ? selected.value.address : null,
           author_name: author.value.trim() || null,
+          from_business_name: fromBusiness.value.trim() || null,
+          contact_text: contact.value.trim() || null,
           offer_text: offer.value,
+          theme: theme.value,
         });
+        if (logoFile.value) {
+          try { await api.upload(`/proposals/${card.id}/logo`, logoFile.value); } catch (e) { /* logo is optional */ }
+        }
         router.push("/p/" + card.id);
       } catch (e) {
         error.value = "Не удалось создать предложение. Попробуйте ещё раз.";
@@ -257,7 +293,11 @@ const StepOffer = {
       }
     };
 
-    return { address, places, resolved, searching, selected, offer, author, error, sending, search, submit, categoryLabel };
+    return {
+      address, places, resolved, searching, selected, offer, author,
+      fromBusiness, contact, theme, logoPreview, error, sending,
+      search, submit, categoryLabel, onLogo, THEMES,
+    };
   },
   template: `
     <div class="shell">
@@ -304,8 +344,28 @@ const StepOffer = {
       </div>
 
       <div class="form-block">
-        <label>Как вас зовут (необязательно)</label>
-        <input type="text" v-model="author" placeholder="Имя или название бизнеса" />
+        <label>О вас</label>
+        <input type="text" v-model="fromBusiness" placeholder="Название вашего бизнеса, например: салон «Ласка»" />
+        <input type="text" v-model="author" placeholder="Ваше имя" style="margin-top:10px" />
+        <input type="text" v-model="contact" placeholder="Контакт для ответа: телефон или Telegram" style="margin-top:10px" />
+      </div>
+
+      <div class="form-block">
+        <label>Оформление карточки</label>
+        <div class="theme-row">
+          <button v-for="t in THEMES" :key="t.id" type="button"
+                  class="theme-swatch" :class="{ sel: theme === t.id }"
+                  :style="{ background: t.color }" :title="t.name"
+                  @click="theme = t.id"></button>
+          <span class="field-hint" style="margin-left:8px">{{ THEMES.find(t => t.id === theme).name }}</span>
+        </div>
+      </div>
+
+      <div class="form-block">
+        <label>Логотип (необязательно)</label>
+        <input type="file" accept="image/png,image/jpeg,image/webp" @change="onLogo" class="file-input" />
+        <div class="field-hint">png / jpeg / webp до 2 МБ — попадёт на карточку предложения</div>
+        <img v-if="logoPreview" :src="logoPreview" class="logo-preview" alt="логотип" />
       </div>
 
       <div class="btn-row">
@@ -341,7 +401,17 @@ const ProposalPage = {
       }
       setTimeout(() => (toast.value = ""), 2600);
     };
-    return { card, error, toast, copy, link };
+    const respond = async (action) => {
+      try {
+        card.value = await api.post(`/proposals/${props.id}/respond`, { action });
+        toast.value = action === "accept" ? "Ответ записан: вы приняли предложение" : "Ответ записан: предложение отклонено";
+      } catch (e) {
+        toast.value = e.status === 409 ? "Ответ уже был записан ранее" : "Не удалось отправить ответ";
+      }
+      setTimeout(() => (toast.value = ""), 2600);
+    };
+    const printPage = () => window.print();
+    return { card, error, toast, copy, link, respond, printPage };
   },
   template: `
     <div class="shell">
@@ -350,25 +420,46 @@ const ProposalPage = {
       <err-box :msg="error" />
       <loader v-if="!card && !error" />
       <template v-if="card">
-        <div class="proposal-hero">
-          <span class="kicker">Предложение о партнёрстве</span>
-          <h1>{{ card.from_niche }} ↔ {{ card.to_niche }}</h1>
-          <p class="sub" v-if="card.to_business_name">
-            Адресовано: {{ card.to_business_name }}<template v-if="card.to_business_address">, {{ card.to_business_address }}</template>
-          </p>
-        </div>
-        <div class="pitch-card">
-          <div class="pair">
-            <span>{{ card.mechanic_name }}</span>
+        <div class="themed" :data-theme="card.theme">
+          <div class="proposal-hero">
+            <img v-if="card.has_logo" class="logo" :src="'/api/v1/proposals/' + card.id + '/logo'" alt="логотип" />
+            <span class="kicker">Предложение о партнёрстве</span>
+            <h1>{{ card.from_niche }} ↔ {{ card.to_niche }}</h1>
+            <p class="sub" v-if="card.to_business_name">
+              Адресовано: {{ card.to_business_name }}<template v-if="card.to_business_address">, {{ card.to_business_address }}</template>
+            </p>
           </div>
-          <div class="pitch">{{ card.pitch_text }}</div>
-          <div class="meta-row">
-            <span v-if="card.author_name">От: {{ card.author_name }}</span>
-            <span>Просмотров: {{ card.views }}</span>
+          <div class="pitch-card">
+            <div class="pair">
+              <span>{{ card.mechanic_name }}</span>
+            </div>
+            <div class="pitch">{{ card.pitch_text }}</div>
+            <div class="meta-row">
+              <span v-if="card.author_name">От: {{ card.author_name }}<template v-if="card.from_business_name">, {{ card.from_business_name }}</template></span>
+              <span v-if="card.contact_text">{{ card.contact_text }}</span>
+              <span>Просмотров: {{ card.views }}</span>
+            </div>
           </div>
-        </div>
-        <div class="btn-row" style="justify-content:center">
-          <button class="btn" @click="copy">Скопировать текст и ссылку</button>
+
+          <div class="respond" v-if="card.status === 'pending'">
+            <p class="respond-hint">Вы — адресат предложения? Ответьте одним нажатием:</p>
+            <div class="btn-row" style="justify-content:center; margin-top:10px">
+              <button class="btn" @click="respond('accept')">Принять</button>
+              <button class="btn ghost" @click="respond('decline')">Отклонить</button>
+            </div>
+          </div>
+          <div class="status-badge" :class="card.status" v-else>
+            {{ card.status === 'accepted' ? '✓ Партнёр принял предложение' : 'Партнёр отклонил предложение' }}
+          </div>
+
+          <div class="share-tools">
+            <img class="qr" :src="'/api/v1/proposals/' + card.id + '/qr.png'" alt="QR на предложение" />
+            <div class="share-tools-btns">
+              <button class="btn" @click="copy">Скопировать текст и ссылку</button>
+              <a class="btn ghost" :href="'/api/v1/proposals/' + card.id + '/download'" target="_blank">Купон для печати (PDF)</a>
+              <button class="btn ghost" @click="printPage">Печать</button>
+            </div>
+          </div>
         </div>
         <div class="viral-cta">
           <h3>Хотите такое же предложение для своего бизнеса?</h3>

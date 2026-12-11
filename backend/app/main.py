@@ -12,17 +12,20 @@ from app.api.v1 import catalog, nearby, proposals
 from app.core.container import Container
 from app.core.settings import Settings, settings
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.storage.client import ObjectStorage
 
 
 def create_app(
     config: Settings | None = None,
     geo_client: GeoSearchClient | None = None,
+    storage: ObjectStorage | None = None,
 ) -> FastAPI:
     """Build the FastAPI app with its composition root.
 
     Args:
         config: Settings; without it — the shared `settings`.
         geo_client: Geo client override (tests); without it — OsmClient.
+        storage: Object storage override (tests); without it — MinIO.
 
     Returns:
         Ready ASGI application.
@@ -39,7 +42,7 @@ def create_app(
         Yields:
             Control to the app between startup and shutdown.
         """
-        container = Container(resolved_config, geo_client)
+        container = Container(resolved_config, geo_client, storage)
         await container.init()
         app.state.container = container
         try:

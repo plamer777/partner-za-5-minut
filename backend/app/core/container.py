@@ -12,10 +12,14 @@ from app.infrastructure.persistence.repositories import (
     ProposalRepository,
 )
 from app.infrastructure.persistence.seeding import CatalogSeeder
+from app.infrastructure.storage.client import ObjectStorage
+from app.infrastructure.storage.minio_storage import MinioStorage
 from app.services.catalog_service import CatalogService
 from app.services.nearby_service import NearbyService
-from app.services.pitch import PitchRenderer
 from app.services.proposal_service import ProposalService
+from app.services.rendering.coupon import CouponRenderer
+from app.services.rendering.pitch import PitchRenderer
+from app.services.rendering.qr import QrRenderer
 
 
 class Container:
@@ -25,12 +29,14 @@ class Container:
         self,
         config: Settings | None = None,
         geo_client: GeoSearchClient | None = None,
+        storage: ObjectStorage | None = None,
     ) -> None:
         """Wire infrastructure; nothing expensive happens here yet.
 
         Args:
             config: Settings for wiring; without it the shared `settings`.
             geo_client: Geo client override; without it — OsmClient.
+            storage: Object storage override; without it — MinioStorage.
         """
         self._settings = config or settings
         self.engine = create_async_engine(
@@ -41,7 +47,9 @@ class Container:
             self.engine, class_=AsyncSession, expire_on_commit=False
         )
         self.geo_client: GeoSearchClient = geo_client or OsmClient(self._settings)
+        self.storage: ObjectStorage = storage or MinioStorage(self._settings)
         self.pitch_renderer = PitchRenderer()
+        self.coupon_renderer = CouponRenderer(self._settings, QrRenderer())
 
     def open_session(self) -> AsyncSession:
         """Open a new session for a request or background operation.
@@ -72,9 +80,12 @@ class Container:
             Ready proposal use case.
         """
         return ProposalService(
-            CatalogRepository(session),
-            ProposalRepository(session),
-            self.pitch_renderer,
+            config=self._settings,
+            catalog_repo=CatalogRepository(session),
+            proposal_repo=ProposalRepository(session),
+            pitch_renderer=self.pitch_renderer,
+            coupon_renderer=self.coupon_renderer,
+            storage=self.storage,
         )
 
     def nearby_service(self, session: AsyncSession) -> NearbyService:
@@ -105,11 +116,13 @@ class Container:
         return CatalogSeeder(session)
 
     async def init(self) -> None:
-        """Seed the catalog; migrations run separately via alembic."""
+        """Seed the catalog and ensure the asset bucket exists."""
+        await self.storage.ensure_bucket()
         async with self.open_session() as session:
             await self.catalog_seeder(session).seed_if_empty()
 
     async def aclose(self) -> None:
         """Release external clients and the engine."""
         await self.geo_client.aclose()
+        await self.storage.aclose()
         await self.engine.dispose()

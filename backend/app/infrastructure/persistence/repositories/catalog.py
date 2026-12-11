@@ -1,22 +1,9 @@
-"""Repositories own SQL access; services work only through them."""
-
-import json
-from datetime import UTC, timedelta
-from typing import Any
+"""Repository over the curated catalog: niches, fits, mechanics."""
 
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.settings import settings
-from app.infrastructure.persistence.models import (
-    FitMechanic,
-    GeoCache,
-    Mechanic,
-    Niche,
-    PartnerFit,
-    Proposal,
-    utcnow,
-)
+from app.infrastructure.persistence.models import FitMechanic, Mechanic, Niche, PartnerFit
 
 
 class CatalogRepository:
@@ -162,110 +149,3 @@ class CatalogRepository:
             )
         )
         return result.first()
-
-
-class ProposalRepository:
-    """Persistence of partnership proposals."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        """Bind the repository to a request-scoped session.
-
-        Args:
-            session: Open async session of the request/operation.
-        """
-        self._session = session
-
-    async def save(self, proposal: Proposal) -> Proposal:
-        """Persist a new proposal.
-
-        Args:
-            proposal: Filled proposal record.
-
-        Returns:
-            The record after commit with assigned fields.
-        """
-        self._session.add(proposal)
-        await self._session.commit()
-        await self._session.refresh(proposal)
-        return proposal
-
-    async def get_by_id(self, proposal_id: str) -> Proposal | None:
-        """Fetch a proposal by public id.
-
-        Args:
-            proposal_id: Public proposal identifier.
-
-        Returns:
-            Proposal or None.
-        """
-        return await self._session.get(Proposal, proposal_id)
-
-    async def register_view(self, proposal: Proposal) -> Proposal:
-        """Increment the view counter of a proposal.
-
-        Args:
-            proposal: Fetched proposal record.
-
-        Returns:
-            The record with the updated counter.
-        """
-        proposal.views += 1
-        self._session.add(proposal)
-        await self._session.commit()
-        await self._session.refresh(proposal)
-        return proposal
-
-
-class GeoCacheRepository:
-    """TTL cache of external geo-API responses."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        """Bind the repository to a request-scoped session.
-
-        Args:
-            session: Open async session of the request/operation.
-        """
-        self._session = session
-
-    async def get_payload(self, cache_key: str) -> Any | None:
-        """Read a cached payload if it is fresh.
-
-        Args:
-            cache_key: Normalized request key.
-
-        Returns:
-            Parsed payload or None on miss/expired TTL.
-        """
-        result = await self._session.exec(
-            select(GeoCache).where(GeoCache.cache_key == cache_key)
-        )
-        row = result.first()
-        if row is None:
-            return None
-
-        age = utcnow() - row.created_at.replace(tzinfo=UTC)
-        if age > timedelta(days=settings.GEO_CACHE_TTL_DAYS):
-            await self._session.delete(row)
-            await self._session.commit()
-            return None
-
-        return json.loads(row.payload)
-
-    async def put_payload(self, cache_key: str, payload: Any) -> None:
-        """Upsert a cached payload.
-
-        Args:
-            cache_key: Normalized request key.
-            payload: JSON-serializable external API response.
-        """
-        result = await self._session.exec(
-            select(GeoCache).where(GeoCache.cache_key == cache_key)
-        )
-        row = result.first()
-        if row is None:
-            row = GeoCache(cache_key=cache_key)
-
-        row.payload = json.dumps(payload, ensure_ascii=False)
-        row.created_at = utcnow()
-        self._session.add(row)
-        await self._session.commit()

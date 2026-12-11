@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, UploadFile
+from fastapi.responses import Response
 
 from app.api.v1.deps import get_proposal_service
-from app.schemas.proposals import ProposalCreate, ProposalOut
+from app.schemas.proposals import ProposalCreate, ProposalOut, ProposalRespond
 from app.services.proposal_service import ProposalService
 
 router = APIRouter(tags=["proposals"])
@@ -39,3 +40,107 @@ async def get_proposal(
         Proposal card.
     """
     return await service.get_and_register_view(proposal_id)
+
+
+@router.post("/proposals/{proposal_id}/respond", response_model=ProposalOut)
+async def respond_proposal(
+    proposal_id: str,
+    body: ProposalRespond,
+    service: ProposalService = Depends(get_proposal_service),
+) -> ProposalOut:
+    """Record the partner's accept/decline — first response wins.
+
+    Args:
+        proposal_id: Public identifier.
+        body: Chosen action.
+        service: Proposal use case.
+
+    Returns:
+        Updated proposal card.
+    """
+    return await service.respond(proposal_id, body.action)
+
+
+@router.post("/proposals/{proposal_id}/logo", status_code=204)
+async def upload_logo(
+    proposal_id: str,
+    file: UploadFile,
+    service: ProposalService = Depends(get_proposal_service),
+) -> None:
+    """Attach a logo: validated, normalized to PNG and stored in MinIO.
+
+    Args:
+        proposal_id: Public identifier.
+        file: Multipart image upload (png/jpeg/webp, ≤2 MB).
+        service: Proposal use case.
+    """
+    data = await file.read()
+    await service.attach_logo(proposal_id, data, file.content_type or "")
+
+
+@router.get("/proposals/{proposal_id}/logo")
+async def get_logo(
+    proposal_id: str,
+    service: ProposalService = Depends(get_proposal_service),
+) -> Response:
+    """Stream the attached logo.
+
+    Args:
+        proposal_id: Public identifier.
+        service: Proposal use case.
+
+    Returns:
+        Image bytes with a long-lived cache header.
+    """
+    data, content_type = await service.get_logo(proposal_id)
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@router.get("/proposals/{proposal_id}/qr.png")
+async def get_qr(
+    proposal_id: str,
+    request: Request,
+    service: ProposalService = Depends(get_proposal_service),
+) -> Response:
+    """QR code pointing at the public share link.
+
+    Args:
+        proposal_id: Public identifier.
+        request: Request (for the external base URL).
+        service: Proposal use case.
+
+    Returns:
+        PNG image.
+    """
+    png = await service.qr_image(proposal_id, str(request.base_url))
+    return Response(content=png, media_type="image/png")
+
+
+@router.get("/proposals/{proposal_id}/download")
+async def download_coupon(
+    proposal_id: str,
+    request: Request,
+    service: ProposalService = Depends(get_proposal_service),
+) -> Response:
+    """Downloadable A5 coupon PDF for the proposal (for partner counters).
+
+    Args:
+        proposal_id: Public identifier.
+        request: Request (for the external base URL).
+        service: Proposal use case.
+
+    Returns:
+        PDF document as an attachment.
+    """
+    pdf = await service.coupon_pdf(proposal_id, str(request.base_url))
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="coupon-{proposal_id}.pdf"'
+        },
+    )

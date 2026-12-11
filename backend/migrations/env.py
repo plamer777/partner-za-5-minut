@@ -10,8 +10,10 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # Put backend/ on sys.path for the `app` package when alembic runs from the repo.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+# Importing the models package registers every table on SQLModel.metadata.
+import app.infrastructure.persistence.models  # noqa: F401
 from app.core.settings import settings
-from app.infrastructure.persistence.models import SQLModel
+from sqlmodel import SQLModel
 
 config = context.config
 # A URL passed by the caller (set_main_option, -x, ini) beats the settings default.

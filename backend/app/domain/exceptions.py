@@ -28,6 +28,35 @@ class NotFoundError(HTTPException):
         self.ident = ident
 
 
+class ConflictError(HTTPException):
+    """The operation conflicts with existing state (already responded)."""
+
+    def __init__(self, what: str) -> None:
+        """Build the 409 describing the conflicting state.
+
+        Args:
+            what: Short token describing the conflict.
+        """
+        super().__init__(status_code=409, detail=f"conflict: {what}")
+
+
+class ValidationError(HTTPException):
+    """Request payload fails domain validation → 422.
+
+    Attributes:
+        what: Short token naming the invalid field.
+    """
+
+    def __init__(self, what: str) -> None:
+        """Build the 422 naming the invalid field.
+
+        Args:
+            what: Short token naming the invalid value.
+        """
+        super().__init__(status_code=422, detail=f"invalid: {what}")
+        self.what = what
+
+
 class ExternalServiceError(HTTPException):
     """An external provider is unreachable or returned an error → 502.
 

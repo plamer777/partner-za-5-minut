@@ -10,6 +10,7 @@ from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+APP_DIR = Path(__file__).resolve().parents[1]
 
 # Partner niche slug -> OSM tags used by the nearby search.
 # External-integration lookup only; domain content lives in catalog.json.
@@ -35,11 +36,11 @@ NICHE_OSM_TAGS: dict[str, list[tuple[str, str]]] = {
 
 # Fallback pitch when a pair has no template of its own.
 DEFAULT_PITCH_TEMPLATE = (
-    "Здравствуйте! Я {author}, у меня {from_niche} по соседству с вами. "
+    "Здравствуйте! Я {author}, у меня {from_niche}{from_business} по соседству с вами. "
     "Наши клиенты — одна аудитория, и я хочу предложить простую механику "
     "взаимных рекомендаций: {offer}. "
     "Для вас это бесплатный канал новых клиентов, для нас — тоже. "
-    "Могу показать детали за 10 минут — подскажите, когда удобно?"
+    "Могу показать детали за 10 минут — подскажите, когда удобно?\n\n{contact}"
 )
 
 
@@ -87,6 +88,24 @@ class Settings(BaseSettings):
     NEARBY_LIMIT: int = 10
     # Nominatim reverse-lookup endpoint for POI addresses.
     OSM_NOMINATIM_LOOKUP_URL: str = "https://nominatim.openstreetmap.org/lookup"
+
+    # MinIO/S3 for proposal logos. Dev defaults match docker-compose.
+    S3_ENDPOINT: str = "http://localhost:9000"
+    S3_ACCESS_KEY: str = "minioadmin"
+    S3_SECRET_KEY: str = "minioadmin"  # noqa: S105 — dev default matching compose  # noqa: S106
+    S3_BUCKET: str = "proposal-assets"
+    S3_CONNECT_TIMEOUT: float = 5.0
+
+    # Logo upload limits; coupon PDF uses bundled DejaVu fonts (Cyrillic).
+    LOGO_ALLOWED_TYPES: frozenset[str] = frozenset(
+        {"image/png", "image/jpeg", "image/webp"}
+    )
+    LOGO_MAX_BYTES: int = 2 * 1024 * 1024
+    LOGO_MAX_SIDE: int = 512
+    # Assets live inside the app package so paths resolve both in the
+    # repo and inside the container image (WORKDIR layout differs).
+    PDF_FONT_DIR: str = str(APP_DIR / "assets" / "fonts")
+    COUPON_TEMPLATE_DIR: str = str(APP_DIR / "services" / "rendering" / "templates")
 
     @property
     def database_url(self) -> str:

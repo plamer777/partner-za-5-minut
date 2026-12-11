@@ -1,8 +1,8 @@
-"""Tests for proposal endpoints: creation, card, view counter."""
+"""Tests for proposal endpoints: creation, card, views, responses, assets."""
 
 import httpx
 
-from tests.helpers.builders import proposal_body
+from tests.helpers.builders import proposal_body, tiny_png
 
 
 async def test_create_with_unknown_niche_returns_404_and_writes_nothing(
@@ -85,3 +85,133 @@ async def test_create_with_empty_offer_falls_back_to_mechanic_default(
 
     assert response.status_code == 201
     assert response.json()["pitch_text"], "the pitch must not be empty"
+
+
+async def test_create_personalizes_pitch_with_business_and_contact(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """from_business_name and contact_text land inside the pitch text."""
+    response = await http_client.post(
+        "/api/v1/proposals",
+        json=proposal_body(from_business_name="Ласка", contact_text="tg @laska"),
+    )
+
+    assert response.status_code == 201
+    card = response.json()
+    assert "Ласка" in card["pitch_text"]
+    assert "tg @laska" in card["pitch_text"]
+    assert card["status"] == "pending"
+    assert card["has_logo"] is False
+
+
+async def test_respond_accept_sets_status_and_second_answer_conflicts(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """First answer wins; a repeat is a 409, not a silent overwrite."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+
+    accepted = await http_client.post(
+        f"/api/v1/proposals/{created['id']}/respond", json={"action": "accept"}
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+
+    repeat = await http_client.post(
+        f"/api/v1/proposals/{created['id']}/respond", json={"action": "decline"}
+    )
+    assert repeat.status_code == 409
+
+
+async def test_respond_unknown_proposal_returns_404(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """Answering a nonexistent proposal maps to 404."""
+    response = await http_client.post(
+        "/api/v1/proposals/nope/respond", json={"action": "accept"}
+    )
+    assert response.status_code == 404
+
+
+async def test_respond_with_unknown_action_returns_422(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """Anything outside accept/decline is a schema-level 422."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+    response = await http_client.post(
+        f"/api/v1/proposals/{created['id']}/respond", json={"action": "maybe"}
+    )
+    assert response.status_code == 422
+
+
+async def test_logo_upload_roundtrip_and_type_size_guards(
+    http_client: httpx.AsyncClient,
+    fake_storage,
+) -> None:
+    """Valid logo lands in storage; wrong type and oversize are 422."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+    pid = created["id"]
+
+    ok = await http_client.post(
+        f"/api/v1/proposals/{pid}/logo",
+        files={"file": ("logo.png", tiny_png(), "image/png")},
+    )
+    assert ok.status_code == 204
+    assert [key for key, _size in fake_storage.put_calls] == [f"logos/{pid}.png"]
+
+    fetched = await http_client.get(f"/api/v1/proposals/{pid}/logo")
+    assert fetched.status_code == 200
+    assert fetched.content[:4] == b"\x89PNG"
+
+    card = await http_client.get(f"/api/v1/proposals/{pid}")
+    assert card.json()["has_logo"] is True
+
+    bad_type = await http_client.post(
+        f"/api/v1/proposals/{pid}/logo",
+        files={"file": ("x.gif", b"GIF89a", "image/gif")},
+    )
+    assert bad_type.status_code == 422
+
+    garbage = await http_client.post(
+        f"/api/v1/proposals/{pid}/logo",
+        files={"file": ("x.png", b"not-an-image", "image/png")},
+    )
+    assert garbage.status_code == 422
+
+
+async def test_logo_get_without_logo_returns_404(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """Logo endpoint on a logo-less proposal maps to 404."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+    response = await http_client.get(f"/api/v1/proposals/{created['id']}/logo")
+    assert response.status_code == 404
+
+
+async def test_qr_and_coupon_pdf_serve_binary_assets(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """QR serves a PNG; the coupon serves a real PDF document."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+    pid = created["id"]
+
+    qr = await http_client.get(f"/api/v1/proposals/{pid}/qr.png")
+    assert qr.status_code == 200
+    assert qr.content[:4] == b"\x89PNG"
+
+    pdf = await http_client.get(f"/api/v1/proposals/{pid}/download")
+    assert pdf.status_code == 200
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content[:5] == b"%PDF-"
+
+    missing = await http_client.get("/api/v1/proposals/nope/download")
+    assert missing.status_code == 404

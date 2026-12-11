@@ -25,6 +25,12 @@ ENV PATH="/app/.venv/bin:$PATH" \
     FRONTEND_DIR=/app/frontend
 
 WORKDIR /app
+
+# WeasyPrint renders the coupon PDF: needs Pango + fontconfig shared libs.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpango-1.0-0 libpangoft2-1.0-0 libfontconfig1 \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --system --uid 10001 --home-dir /app appuser
 
 COPY --from=deps /app/.venv /app/.venv

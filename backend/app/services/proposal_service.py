@@ -1,40 +1,58 @@
-"""Use case: generate and serve partnership proposals."""
+"""Use case: generate, personalize and serve partnership proposals."""
 
-from app.domain.exceptions import NotFoundError
+import io
+
+from PIL import Image, UnidentifiedImageError
+
+from app.core.settings import Settings
+from app.domain.exceptions import ConflictError, NotFoundError, ValidationError
+from app.domain.proposal_status import ProposalStatus
 from app.infrastructure.persistence.models import Mechanic, Niche, Proposal
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ProposalRepository,
 )
+from app.infrastructure.storage.client import ObjectStorage
 from app.schemas.proposals import ProposalCreate, ProposalOut
-from app.services.pitch import PitchContext, PitchRenderer
+from app.services.rendering.coupon import CouponRenderer
+from app.services.rendering.pitch import PitchContext, PitchRenderer
 
 
 class ProposalService:
-    """Assembles a proposal: pair + mechanic + pitch + public link."""
+    """Assembles a proposal: pair + mechanic + pitch + assets + responses."""
 
     def __init__(
         self,
+        *,
+        config: Settings,
         catalog_repo: CatalogRepository,
         proposal_repo: ProposalRepository,
         pitch_renderer: PitchRenderer,
+        coupon_renderer: CouponRenderer,
+        storage: ObjectStorage,
     ) -> None:
-        """Wire repositories and the pitch renderer.
+        """Wire repositories, renderers and the asset storage.
 
         Args:
+            config: App settings (logo limits).
             catalog_repo: Catalog repository.
             proposal_repo: Proposal repository.
             pitch_renderer: Pitch text renderer.
+            coupon_renderer: PDF coupon renderer.
+            storage: Object storage for logos.
         """
+        self._config = config
         self._catalog_repo = catalog_repo
         self._proposal_repo = proposal_repo
         self._pitch_renderer = pitch_renderer
+        self._coupon_renderer = coupon_renderer
+        self._storage = storage
 
     async def create(self, body: ProposalCreate) -> ProposalOut:
         """Create a proposal and return its public card.
 
         Args:
-            body: Wizard inputs (slugs, offer, addressee).
+            body: Wizard inputs (slugs, offer, addressee, branding).
 
         Returns:
             Proposal card with the share link.
@@ -52,6 +70,8 @@ class ProposalService:
                 mechanic=mechanic,
                 to_business_name=body.to_business_name,
                 author_name=body.author_name,
+                from_business_name=body.from_business_name,
+                contact_text=body.contact_text,
                 offer_text=body.offer_text,
             ),
         )
@@ -64,8 +84,11 @@ class ProposalService:
                 to_business_name=body.to_business_name,
                 to_business_address=body.to_business_address,
                 author_name=body.author_name,
+                from_business_name=body.from_business_name,
+                contact_text=body.contact_text,
                 offer_text=body.offer_text,
                 pitch_text=pitch_text,
+                theme=body.theme,
             )
         )
         return self._to_out(proposal, from_niche, to_niche, mechanic)
@@ -82,18 +105,188 @@ class ProposalService:
         Raises:
             NotFoundError: No proposal with that id.
         """
+        proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
+        proposal = await self._proposal_repo.register_view(proposal)
+        return self._to_out(proposal, from_niche, to_niche, mechanic)
+
+    async def respond(self, proposal_id: str, action: str) -> ProposalOut:
+        """Record the partner's first answer; repeats are rejected.
+
+        Args:
+            proposal_id: Public proposal identifier.
+            action: "accept" or "decline".
+
+        Returns:
+            Updated proposal card.
+
+        Raises:
+            NotFoundError: No proposal with that id.
+            ConflictError: A response was already recorded.
+        """
+        status = (
+            ProposalStatus.ACCEPTED if action == "accept" else ProposalStatus.DECLINED
+        )
+        applied = await self._proposal_repo.respond_first_wins(proposal_id, status)
+        if not applied:
+            exists = await self._proposal_repo.get_by_id(proposal_id)
+            if exists is None:
+                raise NotFoundError("proposal", proposal_id)
+            raise ConflictError("proposal-answered")
+
+        proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
+        return self._to_out(proposal, from_niche, to_niche, mechanic)
+
+    async def attach_logo(
+        self, proposal_id: str, data: bytes, content_type: str
+    ) -> None:
+        """Normalize an uploaded logo to PNG ≤512px and store it.
+
+        Args:
+            proposal_id: Public proposal identifier.
+            data: Uploaded file bytes.
+            content_type: Declared MIME type of the upload.
+
+        Raises:
+            NotFoundError: No proposal with that id.
+            ValidationError: Bad type, oversized or undecodable image.
+        """
         proposal = await self._proposal_repo.get_by_id(proposal_id)
         if proposal is None:
             raise NotFoundError("proposal", proposal_id)
+
+        if content_type not in self._config.LOGO_ALLOWED_TYPES:
+            raise ValidationError("logo-type")
+        if len(data) > self._config.LOGO_MAX_BYTES:
+            raise ValidationError("logo-size")
+
+        png = self._normalize_logo(data)
+        key = f"logos/{proposal_id}.png"
+        await self._storage.put(key, png, "image/png")
+
+        proposal.logo_key = key
+        await self._proposal_repo.save(proposal)
+
+    async def get_logo(self, proposal_id: str) -> tuple[bytes, str]:
+        """Stream the stored logo of a proposal.
+
+        Args:
+            proposal_id: Public proposal identifier.
+
+        Returns:
+            (bytes, content_type) for the HTTP response.
+
+        Raises:
+            NotFoundError: No proposal or no logo attached.
+        """
+        proposal = await self._proposal_repo.get_by_id(proposal_id)
+        if proposal is None or proposal.logo_key is None:
+            raise NotFoundError("logo", proposal_id)
+        return await self._storage.get(proposal.logo_key)
+
+    async def qr_image(self, proposal_id: str, base_url: str) -> bytes:
+        """Render the share link as a PNG QR code.
+
+        Args:
+            proposal_id: Public proposal identifier.
+            base_url: External base URL of the app (scheme + host).
+
+        Returns:
+            PNG bytes.
+
+        Raises:
+            NotFoundError: No proposal with that id.
+        """
+        proposal = await self._require(proposal_id)
+        return self._coupon_renderer.render_qr(self._share_url(proposal, base_url))
+
+    async def coupon_pdf(self, proposal_id: str, base_url: str) -> bytes:
+        """Render the printable coupon for a proposal.
+
+        Args:
+            proposal_id: Public proposal identifier.
+            base_url: External base URL of the app.
+
+        Returns:
+            PDF bytes.
+
+        Raises:
+            NotFoundError: No proposal with that id.
+        """
+        proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
+        from_label = proposal.from_business_name or from_niche.name
+        to_label = proposal.to_business_name or to_niche.name
+        offer = proposal.offer_text.strip() or mechanic.default_offer
+
+        return self._coupon_renderer.render(
+            offer_text=offer,
+            from_label=from_label,
+            to_label=to_label,
+            contact_text=proposal.contact_text,
+            share_url=self._share_url(proposal, base_url),
+        )
+
+    def _normalize_logo(self, data: bytes) -> bytes:
+        """Decode, bound and re-encode the logo as PNG.
+
+        Args:
+            data: Uploaded image bytes.
+
+        Returns:
+            PNG bytes, longest side ≤ LOGO_MAX_SIDE.
+
+        Raises:
+            ValidationError: Undecodable image.
+        """
+        try:
+            image = Image.open(io.BytesIO(data))
+            image.load()
+        except (UnidentifiedImageError, OSError) as exc:
+            raise ValidationError("logo-decode") from exc
+
+        image.thumbnail((self._config.LOGO_MAX_SIDE, self._config.LOGO_MAX_SIDE))
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
+
+    async def _require(self, proposal_id: str) -> Proposal:
+        """Fetch a proposal or raise 404.
+
+        Args:
+            proposal_id: Public proposal identifier.
+
+        Returns:
+            Proposal record.
+
+        Raises:
+            NotFoundError: No proposal with that id.
+        """
+        proposal = await self._proposal_repo.get_by_id(proposal_id)
+        if proposal is None:
+            raise NotFoundError("proposal", proposal_id)
+        return proposal
+
+    async def _load(
+        self, proposal_id: str
+    ) -> tuple[Proposal, Niche, Niche, Mechanic]:
+        """Fetch a proposal with its referenced entities.
+
+        Args:
+            proposal_id: Public proposal identifier.
+
+        Returns:
+            (proposal, from_niche, to_niche, mechanic).
+
+        Raises:
+            NotFoundError: Missing proposal or broken references.
+        """
+        proposal = await self._require(proposal_id)
 
         from_niche = await self._catalog_repo.get_niche(proposal.from_niche_id)
         to_niche = await self._catalog_repo.get_niche(proposal.to_niche_id)
         mechanic = await self._catalog_repo.get_mechanic(proposal.mechanic_id)
         if from_niche is None or to_niche is None or mechanic is None:
             raise NotFoundError("proposal-references", proposal_id)
-
-        proposal = await self._proposal_repo.register_view(proposal)
-        return self._to_out(proposal, from_niche, to_niche, mechanic)
+        return proposal, from_niche, to_niche, mechanic
 
     async def _resolve_inputs(
         self, body: ProposalCreate
@@ -127,6 +320,19 @@ class ProposalService:
         return from_niche, to_niche, mechanic, template
 
     @staticmethod
+    def _share_url(proposal: Proposal, base_url: str) -> str:
+        """Build the absolute public link for QR and PDF.
+
+        Args:
+            proposal: Proposal record.
+            base_url: External base URL of the app.
+
+        Returns:
+            Absolute share URL.
+        """
+        return f"{base_url.rstrip('/')}/#/p/{proposal.id}"
+
+    @staticmethod
     def _to_out(
         proposal: Proposal,
         from_niche: Niche,
@@ -153,8 +359,13 @@ class ProposalService:
             to_business_name=proposal.to_business_name,
             to_business_address=proposal.to_business_address,
             author_name=proposal.author_name,
+            from_business_name=proposal.from_business_name,
+            contact_text=proposal.contact_text,
             offer_text=proposal.offer_text,
             pitch_text=proposal.pitch_text,
+            theme=proposal.theme,
+            status=proposal.status,
+            has_logo=proposal.logo_key is not None,
             views=proposal.views,
             created_at=proposal.created_at,
         )

@@ -1,0 +1,79 @@
+{
+  "salon->coffee": {
+    "moscow": {
+      "total": 6550,
+      "near": 5346,
+      "pct": 82
+    }
+  },
+  "salon->photo": {
+    "moscow": {
+      "total": 6550,
+      "near": 1801,
+      "pct": 27
+    }
+  },
+  "salon->spa": {
+    "moscow": {
+      "total": 6550,
+      "near": 1629,
+      "pct": 25
+    }
+  },
+  "salon->flowers": {
+    "moscow": {
+      "total": 6550,
+      "near": 4904,
+      "pct": 75
+    }
+  },
+  "barbershop->coffee": {
+    "moscow": {
+      "total": 2574,
+      "near": 1933,
+      "pct": 75
+    }
+  },
+  "barbershop->auto": {
+    "moscow": {
+      "total": 2574,
+      "near": 1098,
+      "pct": 43
+    }
+  },
+  "barbershop->clothes": {
+    "moscow": {
+      "total": 2574,
+      "near": 1408,
+      "pct": 55
+    }
+  },
+  "coffee->salon": {
+    "moscow": {
+      "total": 5933,
+      "near": 4915,
+      "pct": 83
+    }
+  },
+  "coffee->flowers": {
+    "moscow": {
+      "total": 5933,
+      "near": 4069,
+      "pct": 69
+    }
+  },
+  "coffee->kids": {
+    "moscow": {
+      "total": 5933,
+      "near": 4008,
+      "pct": 68
+    }
+  },
+  "coffee->yoga": {
+    "moscow": {
+      "total": 5933,
+      "near": 2538,
+      "pct": 43
+    }
+  }
+}

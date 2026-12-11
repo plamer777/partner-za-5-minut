@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face {
+    font-family: "DejaVu";
+    src: url("{{ font_dir }}/DejaVuSans.ttf");
+  }
+  @font-face {
+    font-family: "DejaVu";
+    font-weight: bold;
+    src: url("{{ font_dir }}/DejaVuSans-Bold.ttf");
+  }
+  @page { size: A5 landscape; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "DejaVu", sans-serif; }
+  .coupon {
+    position: relative;
+    width: 210mm; height: 148mm;
+    color: #3c2819;
+  }
+  .frame {
+    position: absolute; top: 10mm; left: 10mm; right: 10mm; bottom: 10mm;
+    border: 1.2mm solid #8c5a28; border-radius: 6mm;
+    padding: 10mm 12mm;
+  }
+  .title { font-size: 24pt; font-weight: bold; }
+  .pair { font-size: 10.5pt; color: #6e553c; margin-top: 3mm; }
+  .offer {
+    font-size: 16pt; font-weight: bold; line-height: 1.35;
+    margin-top: 10mm; width: 118mm;
+  }
+  .footer {
+    position: absolute; left: 12mm; right: 12mm; bottom: 8mm;
+    font-size: 9pt; color: #6e553c;
+  }
+  .footer .url { margin-top: 2mm; font-size: 8pt; }
+  .qr { position: absolute; right: 12mm; top: 22mm; width: 34mm; }
+</style>
+</head>
+<body>
+  <div class="coupon">
+    <div class="frame">
+      <div class="title">Купон партнёра</div>
+      <div class="pair">{{ from_label }} совместно с {{ to_label }}</div>
+      <div class="offer">{{ offer_text }}</div>
+      <div class="footer">
+        <div>Предъявите этот купон при оплате.{% if contact_text %} Вопросы: {{ contact_text }}{% endif %}</div>
+        <div class="url">{{ share_url }}</div>
+      </div>
+      <img class="qr" src="{{ qr_data_uri }}" alt="QR">
+    </div>
+  </div>
+</body>
+</html>

@@ -1,5 +1,9 @@
 """Builders for test payloads: values stay visible at the call site."""
 
+import io
+
+from PIL import Image
+
 
 def proposal_body(**overrides: str) -> dict:
     """Build a valid POST /proposals body; assert-relevant fields are explicit.
@@ -16,10 +20,23 @@ def proposal_body(**overrides: str) -> dict:
         "mechanic_slug": "gift-check",
         "to_business_name": "Beans",
         "author_name": "Анна",
+        "from_business_name": "Ласка",
+        "contact_text": "+7 900 111-22-33",
         "offer_text": "скидка 10% на любую услугу",
     }
     body.update(overrides)
     return body
+
+
+def tiny_png() -> bytes:
+    """Build a real 8x8 PNG for logo upload tests.
+
+    Returns:
+        PNG bytes Pillow can decode.
+    """
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8), (180, 100, 50)).save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 def geocode_result(lat: float, lon: float, display: str) -> dict:

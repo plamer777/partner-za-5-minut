@@ -1,6 +1,9 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+ProposalTheme = Literal["choco", "graphite", "ivory", "forest"]
 
 
 class ProposalCreate(BaseModel):
@@ -12,7 +15,16 @@ class ProposalCreate(BaseModel):
     to_business_name: str | None = Field(default=None, max_length=200)
     to_business_address: str | None = Field(default=None, max_length=300)
     author_name: str | None = Field(default=None, max_length=80)
+    from_business_name: str | None = Field(default=None, max_length=120)
+    contact_text: str | None = Field(default=None, max_length=120)
     offer_text: str = Field(default="", max_length=200)
+    theme: ProposalTheme = "choco"
+
+
+class ProposalRespond(BaseModel):
+    """Partner's answer on the public page."""
+
+    action: Literal["accept", "decline"]
 
 
 class ProposalOut(BaseModel):
@@ -28,7 +40,12 @@ class ProposalOut(BaseModel):
     to_business_name: str | None
     to_business_address: str | None
     author_name: str | None
+    from_business_name: str | None
+    contact_text: str | None
     offer_text: str
     pitch_text: str
+    theme: str
+    status: str
+    has_logo: bool
     views: int
     created_at: datetime

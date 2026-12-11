@@ -25,6 +25,8 @@ class PitchContext(BaseModel):
     mechanic: Mechanic
     to_business_name: str | None
     author_name: str | None
+    from_business_name: str | None
+    contact_text: str | None
     offer_text: str
 
 
@@ -43,11 +45,26 @@ class PitchRenderer:
         """
         offer = context.offer_text.strip() or context.mechanic.default_offer
         addressee = context.to_business_name or context.to_niche.name
+        # The business name replaces the niche label: the user enters the
+        # full form («салон «Ателье»»), quoting twice would duplicate it.
+        from_label = (
+            context.from_business_name.strip()
+            if context.from_business_name
+            else context.from_niche.name.lower()
+        )
 
-        return (template or DEFAULT_PITCH_TEMPLATE).format(
-            from_niche=context.from_niche.name.lower(),
+        contact_line = f"Написать мне: {context.contact_text}" if context.contact_text else ""
+        text = (template or DEFAULT_PITCH_TEMPLATE).format(
+            from_niche=from_label,
             to_niche=context.to_niche.name.lower(),
             to_business=addressee,
             author=context.author_name or "владелец бизнеса",
             offer=offer,
+            contact=contact_line,
+            from_business=context.from_business_name or "",
         ).strip()
+
+        # Templates without a {contact} slot still get the line appended.
+        if contact_line and "{contact}" not in (template or DEFAULT_PITCH_TEMPLATE):
+            text += f"\n\n{contact_line}"
+        return text

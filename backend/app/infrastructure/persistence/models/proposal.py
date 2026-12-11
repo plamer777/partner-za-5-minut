@@ -1,0 +1,31 @@
+from datetime import datetime
+from uuid import uuid4
+
+from sqlmodel import Field, SQLModel
+
+from app.domain.proposal_status import ProposalStatus
+from app.infrastructure.persistence.models.base import utcnow
+
+
+class Proposal(SQLModel, table=True):
+    """Generated partnership proposal reachable by a public link."""
+
+    __tablename__ = "proposals"
+
+    id: str = Field(default_factory=lambda: uuid4().hex[:12], primary_key=True)
+    from_niche_id: int = Field(foreign_key="niches.id")
+    to_niche_id: int = Field(foreign_key="niches.id")
+    mechanic_id: int = Field(foreign_key="mechanics.id")
+    to_business_name: str | None = None
+    to_business_address: str | None = None
+    author_name: str | None = None
+    from_business_name: str | None = None
+    contact_text: str | None = None
+    offer_text: str = ""
+    pitch_text: str = ""
+    theme: str = "choco"
+    logo_key: str | None = None
+    status: str = ProposalStatus.PENDING
+    responded_at: datetime | None = None
+    views: int = 0
+    created_at: datetime = Field(default_factory=utcnow)

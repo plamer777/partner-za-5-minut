@@ -4,7 +4,9 @@ The double holds the `GeoSearchClient` contract: every call is recorded,
 the answer is scripted inside the test, failures are injected as errors.
 """
 
+from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.storage.client import ObjectStorage
 
 
 class FakeGeoClient(GeoSearchClient):
@@ -85,4 +87,48 @@ class FakeGeoClient(GeoSearchClient):
 
     async def aclose(self) -> None:
         """Record that the client was closed."""
+        self.closed = True
+
+
+class FakeStorage(ObjectStorage):
+    """In-memory object storage: records puts, serves gets from a dict."""
+
+    def __init__(self) -> None:
+        """Start with an empty bucket and call log."""
+        self.objects: dict[str, tuple[bytes, str]] = {}
+        self.put_calls: list[tuple[str, int]] = []
+        self.closed = False
+
+    async def ensure_bucket(self) -> None:
+        """Nothing to provision in memory."""
+
+    async def put(self, key: str, data: bytes, content_type: str) -> None:
+        """Store bytes under the key, recording the call.
+
+        Args:
+            key: Object key.
+            data: Payload.
+            content_type: MIME type.
+        """
+        self.put_calls.append((key, len(data)))
+        self.objects[key] = (data, content_type)
+
+    async def get(self, key: str) -> tuple[bytes, str]:
+        """Return the stored object or fail like the provider.
+
+        Args:
+            key: Object key.
+
+        Returns:
+            (payload, content_type).
+
+        Raises:
+            ExternalServiceError: Missing key.
+        """
+        if key not in self.objects:
+            raise ExternalServiceError("minio", "NoSuchKey")
+        return self.objects[key]
+
+    async def aclose(self) -> None:
+        """Record that the storage was closed."""
         self.closed = True

@@ -7,7 +7,7 @@ import pytest_asyncio
 from app.core.container import Container
 from app.core.settings import Settings
 from app.main import create_app
-from tests.helpers.doubles import FakeGeoClient
+from tests.helpers.doubles import FakeGeoClient, FakeStorage
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
@@ -23,12 +23,29 @@ async def test_container(
         migrated_test_settings: Settings of the disposable database.
 
     Yields:
-        `Container` with a `FakeGeoClient` on the geo boundary.
+        `Container` with doubles on the geo and storage boundaries.
     """
-    container = Container(migrated_test_settings, FakeGeoClient())
+    container = Container(migrated_test_settings, FakeGeoClient(), FakeStorage())
     await container.init()
     yield container
     await container.aclose()
+
+
+@pytest_asyncio.fixture
+def fake_storage(test_container: Container) -> FakeStorage:
+    """Return the in-memory storage inside the test container.
+
+    Args:
+        test_container: Session container with the double on the boundary.
+
+    Returns:
+        The `FakeStorage`; the object map resets per test.
+    """
+    storage = test_container.storage
+    assert isinstance(storage, FakeStorage)
+    storage.objects.clear()
+    storage.put_calls.clear()
+    return storage
 
 
 @pytest_asyncio.fixture

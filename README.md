@@ -21,15 +21,17 @@ docker compose up -d --build
 # → http://localhost:8000   (порт переопределяется APP_PORT в .env)
 ```
 
-Поднимаются три сервиса: `db` (Postgres 16), `migrate` (Alembic),
-`app` (FastAPI + статика фронтенда). База знаний сидируется при первом
-старте автоматически.
+Поднимаются четыре сервиса: `db` (Postgres 16), `migrate` (Alembic),
+`rustfs` (S3-совместимое хранилище логотипов; MinIO-образа больше нет
+в публичном Docker Hub — RustFS говорит тем же API), `app` (FastAPI +
+статика фронтенда). База знаний и bucket сидируются при первом старте
+автоматически.
 
 ## Локальная разработка
 
 ```bash
-uv sync                     # зависимости (Python 3.12, uv)
-docker compose up -d db     # только Postgres
+uv sync                         # зависимости (Python 3.12, uv)
+docker compose up -d db rustfs  # Postgres + S3-хранилище
 cp .env.example .env
 cd backend && uv run alembic upgrade head
 cd backend && uv run python main.py   # → http://localhost:8000
@@ -46,6 +48,11 @@ cd backend && uv run python main.py   # → http://localhost:8000
 | GET | `/api/v1/nearby?address=…&niche=…` | реальные бизнесы рядом (OSM) |
 | POST | `/api/v1/proposals` | собрать предложение → `{id, share_path}` |
 | GET | `/api/v1/proposals/{id}` | карточка предложения (+счётчик просмотров) |
+| POST | `/api/v1/proposals/{id}/respond` | принять/отклонить (first-write-wins → 409) |
+| POST | `/api/v1/proposals/{id}/logo` | загрузить логотип (PNG/JPEG/WebP → S3) |
+| GET | `/api/v1/proposals/{id}/logo` | отдать логотип |
+| GET | `/api/v1/proposals/{id}/qr.png` | QR-код на share-ссылку |
+| GET | `/api/v1/proposals/{id}/download` | PDF-купон для печати (WeasyPrint) |
 
 OpenAPI-документация: `/docs` на запущенном приложении.
 
@@ -55,11 +62,15 @@ OpenAPI-документация: `/docs` на запущенном прилож
 frontend/          Vue 3 через CDN, hash-router, без сборки
 backend/app/
   api/v1/          тонкие роутеры + DI (deps.py)
-  services/        use cases: catalog, nearby, proposal, pitch
-  domain/          исключения (HTTPException-наследники)
+  services/        use cases: catalog, nearby, proposal
+    rendering/     слой рендеринга под use cases: pitch (Jinja-шаблон
+                   письма), qr, coupon (HTML-шаблон → WeasyPrint PDF)
+  domain/          исключения (HTTPException-наследники), proposal_status
   infrastructure/
-    persistence/   SQLModel-модели, репозитории, catalog.json + seeder
+    persistence/   models/ (файл на сущность), repositories/ (файл на
+                   репозиторий), catalog.json + seeder
     geo/           GeoSearchClient (ABC) + OsmClient (Nominatim + Overpass)
+    storage/       ObjectStorage (ABC) + MinioStorage (S3: RustFS/MinIO)
   core/            settings.py, container.py (композиционный корень)
 migrations/        Alembic (async)
 ```
