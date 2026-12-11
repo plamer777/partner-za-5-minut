@@ -6,11 +6,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import catalog, nearby, proposals
 from app.core.container import Container
 from app.core.settings import Settings, settings
+from app.core.static_files import NoCacheStaticFiles
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.storage.client import ObjectStorage
 
@@ -57,7 +57,9 @@ def create_app(
     app.include_router(nearby.router, prefix="/api/v1")
     app.mount(
         "/",
-        StaticFiles(directory=resolved_config.FRONTEND_DIR, html=True, check_dir=False),
+        NoCacheStaticFiles(
+            directory=resolved_config.FRONTEND_DIR, html=True, check_dir=False
+        ),
         name="frontend",
     )
     return app
