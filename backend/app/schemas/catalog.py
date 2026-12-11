@@ -2,7 +2,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 class NicheOut(BaseModel):
-    """Публичное представление ниши бизнеса."""
+    """Business niche card for the wizard."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -13,7 +13,7 @@ class NicheOut(BaseModel):
 
 
 class PartnerOut(BaseModel):
-    """Ниша-партнёр с обоснованием синергии."""
+    """Partner niche with the synergy rationale."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -25,7 +25,7 @@ class PartnerOut(BaseModel):
 
 
 class MechanicOut(BaseModel):
-    """Механика партнёрства с пояснением и оффером по умолчанию."""
+    """Partnership mechanic with explanation and default offer."""
 
     model_config = ConfigDict(frozen=True)
 

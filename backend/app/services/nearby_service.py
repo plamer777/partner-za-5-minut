@@ -1,4 +1,4 @@
-"""Use case: реальные бизнесы-партнёры рядом с адресом пользователя."""
+"""Use case: real partner businesses near the user's address."""
 
 import math
 
@@ -13,7 +13,7 @@ from app.schemas.nearby import NearbyOut, NearbyPlace
 
 
 class NearbyService:
-    """Геокод → поиск рядом → отсев безымянных, сортировка по дистанции."""
+    """Geocode, search nearby, drop unnamed, sort by distance."""
 
     def __init__(
         self,
@@ -25,10 +25,10 @@ class NearbyService:
         """Wire settings, geo client and persistence.
 
         Args:
-            config: Настройки (радиус, лимит, TTL кэша).
-            geo_client: Клиент внешнего geo-провайдера.
-            catalog_repo: Репозиторий справочника ниш.
-            geo_cache_repo: Кэш ответов внешних API.
+            config: Settings (radius, limit, cache TTL).
+            geo_client: External geo provider client.
+            catalog_repo: Niche catalog repository.
+            geo_cache_repo: Cache of external API responses.
         """
         self._config = config
         self._geo_client = geo_client
@@ -39,23 +39,23 @@ class NearbyService:
         """Find named businesses of the partner niche near the address.
 
         Args:
-            address: Адрес бизнеса пользователя в свободной форме.
-            niche_slug: Слаг ниши-партнёра (кого ищем рядом).
+            address: Free-form address of the user's business.
+            niche_slug: Partner niche slug (what we look for nearby).
 
         Returns:
-            Разрешённый адрес и отсортированные по дистанции места.
+            Resolved address and places sorted by distance.
 
         Raises:
-            NotFoundError: Ниша неизвестна или адрес не удалось разрешить.
+            NotFoundError: Unknown niche or unresolvable address.
         """
         niche = await self._catalog_repo.find_niche(niche_slug)
         if niche is None:
-            raise NotFoundError(f"niche '{niche_slug}'")
+            raise NotFoundError("niche", niche_slug)
 
         tags = NICHE_OSM_TAGS.get(niche_slug, [])
         geo = await self._geocode_cached(address)
         if geo is None:
-            raise NotFoundError(f"address '{address}'")
+            raise NotFoundError("address", address)
 
         elements = await self._overpass_cached(geo["lat"], geo["lon"], tags, niche_slug)
         places = self._to_places(elements, geo["lat"], geo["lon"], tags)
@@ -69,10 +69,10 @@ class NearbyService:
         """Geocode with cache; misses and negatives both cached upstream.
 
         Args:
-            address: Адрес в свободной форме.
+            address: Free-form address.
 
         Returns:
-            dict с lat/lon/display или None при промахе геокодера.
+            dict (lat, lon, display) or None on geocoder miss.
         """
         cache_key = "geo:" + address.strip().lower()
         cached = await self._geo_cache_repo.get_payload(cache_key)
@@ -80,7 +80,7 @@ class NearbyService:
             return cached or None
 
         geo = await self._geo_client.geocode(address)
-        # Пустой результат тоже кэшируем (sentinel {}), чтобы не дёргать API.
+        # Misses are cached too (empty-dict sentinel) to spare the API.
         await self._geo_cache_repo.put_payload(cache_key, geo or {})
         return geo
 
@@ -90,13 +90,13 @@ class NearbyService:
         """Query Overpass with a rounded-coordinate cache key.
 
         Args:
-            lat: Широта центра поиска.
-            lon: Долгота центра поиска.
-            tags: OSM-теги категории партнёра.
-            niche_slug: Слаг ниши (часть ключа кэша).
+            lat: Search centre latitude.
+            lon: Search centre longitude.
+            tags: OSM tags of the partner category.
+            niche_slug: Niche slug (part of the cache key).
 
         Returns:
-            Сырые элементы Overpass.
+            Raw Overpass elements.
         """
         grid_lat, grid_lon = round(lat, 3), round(lon, 3)
         cache_key = f"ovp:{niche_slug}:{grid_lat}:{grid_lon}:{self._config.NEARBY_RADIUS_M}"
@@ -121,13 +121,13 @@ class NearbyService:
         """Keep named elements with coordinates and sort by distance.
 
         Args:
-            elements: Сырые элементы Overpass.
-            lat: Широта центра.
-            lon: Долгота центра.
-            tags: Теги категории для подписи места.
+            elements: Raw Overpass elements.
+            lat: Centre latitude.
+            lon: Centre longitude.
+            tags: Category tags for the place label.
 
         Returns:
-            Готовые NearbyPlace, ближайшие первыми.
+            Ready NearbyPlace objects, nearest first.
         """
         places: list[NearbyPlace] = []
         for element in elements:
@@ -139,7 +139,7 @@ class NearbyService:
                 continue
 
             category = next(
-                (f"{k}={v}" for k, v in tags if el_tags.get(k) == v), "бизнес"
+                (f"{k}={v}" for k, v in tags if el_tags.get(k) == v), "business"
             )
             places.append(
                 NearbyPlace(
@@ -157,16 +157,16 @@ class NearbyService:
 
     @staticmethod
     def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> int:
-        """Distance between two coordinates in meters.
+        """Distance between two coordinates in metres.
 
         Args:
-            lat1: Широта первой точки.
-            lon1: Долгота первой точки.
-            lat2: Широта второй точки.
-            lon2: Долгота второй точки.
+            lat1: First point latitude.
+            lon1: First point longitude.
+            lat2: Second point latitude.
+            lon2: Second point longitude.
 
         Returns:
-            Расстояние в метрах.
+            Distance in metres.
         """
         earth_r = 6_371_000
         p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -180,10 +180,10 @@ class NearbyService:
         """Build a short address from OSM addr:* tags.
 
         Args:
-            tags: Теги элемента Overpass.
+            tags: Overpass element tags.
 
         Returns:
-            «Улица, дом», только улица или None.
+            "Street, number", bare street, or None.
         """
         street = tags.get("addr:street")
         house = tags.get("addr:housenumber")

@@ -1,4 +1,4 @@
-"""Composition root: единая точка инициализации объектов приложения."""
+"""Composition root: the single place where app objects are created."""
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -19,7 +19,7 @@ from app.services.proposal_service import ProposalService
 
 
 class Container:
-    """Владеет engine, клиентами и фабриками сервисов."""
+    """Owns the engine, clients and service factories."""
 
     def __init__(
         self,
@@ -29,12 +29,13 @@ class Container:
         """Wire infrastructure; nothing expensive happens here yet.
 
         Args:
-            config: Settings для wiring; без аргумента — общий `settings`.
-            geo_client: Подмена geo-клиента; без аргумента — OsmClient.
+            config: Settings for wiring; without it the shared `settings`.
+            geo_client: Geo client override; without it — OsmClient.
         """
         self._settings = config or settings
         self.engine = create_async_engine(
-            self._settings.database_url, pool_pre_ping=True
+            self._settings.database_url,
+            pool_pre_ping=self._settings.DB_POOL_PRE_PING,
         )
         self._session_factory = async_sessionmaker(
             self.engine, class_=AsyncSession, expire_on_commit=False
@@ -46,7 +47,7 @@ class Container:
         """Open a new session for a request or background operation.
 
         Returns:
-            Новая async-сессия (async context manager).
+            New async session (async context manager).
         """
         return self._session_factory()
 
@@ -54,10 +55,10 @@ class Container:
         """Build CatalogService for the session.
 
         Args:
-            session: Открытая сессия запроса.
+            session: Open request session.
 
         Returns:
-            Готовый use case справочника.
+            Ready catalog use case.
         """
         return CatalogService(CatalogRepository(session))
 
@@ -65,10 +66,10 @@ class Container:
         """Build ProposalService for the session.
 
         Args:
-            session: Открытая сессия запроса.
+            session: Open request session.
 
         Returns:
-            Готовый use case предложений.
+            Ready proposal use case.
         """
         return ProposalService(
             CatalogRepository(session),
@@ -80,10 +81,10 @@ class Container:
         """Build NearbyService for the session.
 
         Args:
-            session: Открытая сессия запроса.
+            session: Open request session.
 
         Returns:
-            Готовый use case поиска рядом.
+            Ready nearby use case.
         """
         return NearbyService(
             self._settings,
@@ -96,10 +97,10 @@ class Container:
         """Build the catalog seeder for the session.
 
         Args:
-            session: Открытая сессия.
+            session: Open session.
 
         Returns:
-            Готовый сидер справочника.
+            Ready catalog seeder.
         """
         return CatalogSeeder(session)
 

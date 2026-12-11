@@ -4,7 +4,6 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest_asyncio
-
 from app.core.container import Container
 from app.core.settings import Settings
 from app.main import create_app
@@ -44,7 +43,7 @@ def fake_geo(test_container: Container) -> FakeGeoClient:
     """
     geo = test_container.geo_client
     assert isinstance(geo, FakeGeoClient)
-    # История вызовов сбрасывается на каждый тест — лог общий по сессии.
+    # The call log is shared for the session — reset it per test.
     geo.geocode_calls.clear()
     geo.places_calls.clear()
     geo.geocode_result = None

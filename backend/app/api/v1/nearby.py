@@ -9,18 +9,18 @@ router = APIRouter(tags=["nearby"])
 
 @router.get("/nearby", response_model=NearbyOut)
 async def find_nearby(
-    address: str = Query(..., min_length=3, description="Адрес вашего бизнеса"),
-    niche_slug: str = Query(..., description="Слаг ниши партнёра"),
+    address: str = Query(..., min_length=3, description="Address of your business"),
+    niche_slug: str = Query(..., description="Partner niche slug"),
     service: NearbyService = Depends(get_nearby_service),
 ) -> NearbyOut:
     """Find real businesses of the partner niche near the address.
 
     Args:
-        address: Адрес бизнеса пользователя.
-        niche_slug: Слаг ниши-партнёра.
-        service: Use case поиска рядом.
+        address: User's business address.
+        niche_slug: Partner niche slug.
+        service: Nearby use case.
 
     Returns:
-        Разрешённый адрес и найденные места.
+        Resolved address and found places.
     """
     return await service.find_places(address, niche_slug)

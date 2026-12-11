@@ -2,21 +2,14 @@
 
 import httpx
 
-VALID_BODY = {
-    "from_slug": "salon",
-    "to_slug": "coffee",
-    "mechanic_slug": "gift-check",
-    "to_business_name": "Beans",
-    "author_name": "Анна",
-    "offer_text": "скидка 10% на любую услугу",
-}
+from tests.helpers.builders import proposal_body
 
 
 async def test_create_with_unknown_niche_returns_404_and_writes_nothing(
     http_client: httpx.AsyncClient,
 ) -> None:
-    """Неизвестная ниша — 404; побочного предложения не создаётся."""
-    body = {**VALID_BODY, "to_slug": "xxx"}
+    """Unknown niche maps to 404; no stray proposal is persisted."""
+    body = proposal_body(to_slug="xxx")
     response = await http_client.post("/api/v1/proposals", json=body)
     assert response.status_code == 404
 
@@ -24,25 +17,27 @@ async def test_create_with_unknown_niche_returns_404_and_writes_nothing(
 async def test_create_with_unknown_mechanic_returns_404(
     http_client: httpx.AsyncClient,
 ) -> None:
-    """Неизвестная механика — 404."""
-    body = {**VALID_BODY, "mechanic_slug": "xxx"}
-    response = await http_client.post("/api/v1/proposals", json=body)
+    """Unknown mechanic slug maps to 404."""
+    response = await http_client.post(
+        "/api/v1/proposals", json=proposal_body(mechanic_slug="xxx")
+    )
     assert response.status_code == 404
 
 
 async def test_create_with_pair_outside_matrix_returns_404(
     http_client: httpx.AsyncClient,
 ) -> None:
-    """Пара без синергии в матрице — 404, а не дефолтное предложение."""
-    body = {**VALID_BODY, "to_slug": "auto"}
-    response = await http_client.post("/api/v1/proposals", json=body)
+    """A pair without matrix synergy is a 404, not a default proposal."""
+    response = await http_client.post(
+        "/api/v1/proposals", json=proposal_body(to_slug="auto")
+    )
     assert response.status_code == 404
 
 
 async def test_get_unknown_proposal_returns_404(
     http_client: httpx.AsyncClient,
 ) -> None:
-    """Несуществующий id предложения — 404."""
+    """A nonexistent proposal id maps to 404."""
     response = await http_client.get("/api/v1/proposals/unknown000")
     assert response.status_code == 404
 
@@ -50,8 +45,11 @@ async def test_get_unknown_proposal_returns_404(
 async def test_create_returns_card_with_share_path_and_pitch(
     http_client: httpx.AsyncClient,
 ) -> None:
-    """Создание отдаёт карточку: share-ссылка + текст питча с оффером."""
-    response = await http_client.post("/api/v1/proposals", json=VALID_BODY)
+    """Creation returns a card: share link plus a pitch carrying the offer."""
+    response = await http_client.post(
+        "/api/v1/proposals",
+        json=proposal_body(offer_text="скидка 10% на любую услугу", author_name="Анна"),
+    )
 
     assert response.status_code == 201
     card = response.json()
@@ -64,8 +62,10 @@ async def test_create_returns_card_with_share_path_and_pitch(
 async def test_get_registers_view_once_per_fetch(
     http_client: httpx.AsyncClient,
 ) -> None:
-    """Каждое открытие карточки инкрементирует счётчик просмотров."""
-    created = (await http_client.post("/api/v1/proposals", json=VALID_BODY)).json()
+    """Each card open increments the view counter."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
 
     first = await http_client.get(f"/api/v1/proposals/{created['id']}")
     second = await http_client.get(f"/api/v1/proposals/{created['id']}")
@@ -78,9 +78,10 @@ async def test_get_registers_view_once_per_fetch(
 async def test_create_with_empty_offer_falls_back_to_mechanic_default(
     http_client: httpx.AsyncClient,
 ) -> None:
-    """Пустой оффер пользователя подменяется дефолтом механики."""
-    body = {**VALID_BODY, "offer_text": "   "}
-    response = await http_client.post("/api/v1/proposals", json=body)
+    """A blank user offer is replaced by the mechanic default."""
+    response = await http_client.post(
+        "/api/v1/proposals", json=proposal_body(offer_text="   ")
+    )
 
     assert response.status_code == 201
-    assert response.json()["pitch_text"], "питч обязан быть непустым"
+    assert response.json()["pitch_text"], "the pitch must not be empty"

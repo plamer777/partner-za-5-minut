@@ -1,7 +1,7 @@
 """Repositories own SQL access; services work only through them."""
 
 import json
-from datetime import timedelta, timezone
+from datetime import UTC, timedelta
 from typing import Any
 
 from sqlmodel import select
@@ -20,13 +20,13 @@ from app.infrastructure.persistence.models import (
 
 
 class CatalogRepository:
-    """Чтение справочника: ниши, связки, механики."""
+    """Read access to the catalog: niches, fits, mechanics."""
 
     def __init__(self, session: AsyncSession) -> None:
         """Bind the repository to a request-scoped session.
 
         Args:
-            session: Открытая async-сессия запроса/операции.
+            session: Open async session of the request/operation.
         """
         self._session = session
 
@@ -34,7 +34,7 @@ class CatalogRepository:
         """Return all niches in curated order.
 
         Returns:
-            Ниши в порядке сидирования (каталожный порядок).
+            Niches in seeding (catalog) order.
         """
         result = await self._session.exec(select(Niche).order_by(Niche.id))
         return list(result.all())
@@ -43,10 +43,10 @@ class CatalogRepository:
         """Fetch a niche by primary key.
 
         Args:
-            niche_id: PK ниши.
+            niche_id: Niche PK.
 
         Returns:
-            Ниша или None.
+            The niche or None.
         """
         return await self._session.get(Niche, niche_id)
 
@@ -54,10 +54,10 @@ class CatalogRepository:
         """Find a niche by slug.
 
         Args:
-            slug: Строковый идентификатор ниши.
+            slug: String identifier of the niche.
 
         Returns:
-            Ниша или None, если slug неизвестен.
+            The niche or None when the slug is unknown.
         """
         result = await self._session.exec(select(Niche).where(Niche.slug == slug))
         return result.first()
@@ -68,11 +68,11 @@ class CatalogRepository:
         """Find the synergy record for a niche pair.
 
         Args:
-            from_niche_id: ID исходной ниши.
-            to_niche_id: ID ниши партнёра.
+            from_niche_id: Source niche id.
+            to_niche_id: Partner niche id.
 
         Returns:
-            PartnerFit или None, если пары нет в матрице.
+            PartnerFit or None when the pair is not in the matrix.
         """
         result = await self._session.exec(
             select(PartnerFit).where(
@@ -88,10 +88,10 @@ class CatalogRepository:
         """List partner niches for a niche, best first.
 
         Args:
-            from_niche_id: ID исходной ниши.
+            from_niche_id: Source niche id.
 
         Returns:
-            Пары (PartnerFit, ниша-партнёр) по убыванию score.
+            (PartnerFit, partner niche) pairs sorted by score desc.
         """
         result = await self._session.exec(
             select(PartnerFit, Niche)
@@ -105,10 +105,10 @@ class CatalogRepository:
         """Fetch a mechanic by primary key.
 
         Args:
-            mechanic_id: PK механики.
+            mechanic_id: Mechanic PK.
 
         Returns:
-            Механика или None.
+            The mechanic or None.
         """
         return await self._session.get(Mechanic, mechanic_id)
 
@@ -116,10 +116,10 @@ class CatalogRepository:
         """Find a mechanic by slug.
 
         Args:
-            slug: Строковый идентификатор механики.
+            slug: String identifier of the mechanic.
 
         Returns:
-            Механика или None.
+            The mechanic or None.
         """
         result = await self._session.exec(
             select(Mechanic).where(Mechanic.slug == slug)
@@ -130,10 +130,10 @@ class CatalogRepository:
         """List mechanics recommended for a niche pair.
 
         Args:
-            partner_fit_id: ID записи синергии.
+            partner_fit_id: Synergy record id.
 
         Returns:
-            Механики связки в порядке сидирования.
+            Pair mechanics in seeding order.
         """
         result = await self._session.exec(
             select(Mechanic)
@@ -149,11 +149,11 @@ class CatalogRepository:
         """Find the fit-mechanic link carrying the pitch template.
 
         Args:
-            partner_fit_id: ID записи синергии.
-            mechanic_id: ID механики.
+            partner_fit_id: Synergy record id.
+            mechanic_id: Mechanic id.
 
         Returns:
-            FitMechanic или None.
+            FitMechanic or None.
         """
         result = await self._session.exec(
             select(FitMechanic).where(
@@ -165,13 +165,13 @@ class CatalogRepository:
 
 
 class ProposalRepository:
-    """Persistence предложений о партнёрстве."""
+    """Persistence of partnership proposals."""
 
     def __init__(self, session: AsyncSession) -> None:
         """Bind the repository to a request-scoped session.
 
         Args:
-            session: Открытая async-сессия запроса/операции.
+            session: Open async session of the request/operation.
         """
         self._session = session
 
@@ -179,10 +179,10 @@ class ProposalRepository:
         """Persist a new proposal.
 
         Args:
-            proposal: Заполненная запись предложения.
+            proposal: Filled proposal record.
 
         Returns:
-            Запись после commit с присвоенными полями.
+            The record after commit with assigned fields.
         """
         self._session.add(proposal)
         await self._session.commit()
@@ -193,10 +193,10 @@ class ProposalRepository:
         """Fetch a proposal by public id.
 
         Args:
-            proposal_id: Публичный идентификатор предложения.
+            proposal_id: Public proposal identifier.
 
         Returns:
-            Proposal или None.
+            Proposal or None.
         """
         return await self._session.get(Proposal, proposal_id)
 
@@ -204,10 +204,10 @@ class ProposalRepository:
         """Increment the view counter of a proposal.
 
         Args:
-            proposal: Открытая запись предложения.
+            proposal: Fetched proposal record.
 
         Returns:
-            Запись с обновлённым счётчиком.
+            The record with the updated counter.
         """
         proposal.views += 1
         self._session.add(proposal)
@@ -217,13 +217,13 @@ class ProposalRepository:
 
 
 class GeoCacheRepository:
-    """Кэш ответов внешних geo-API с TTL."""
+    """TTL cache of external geo-API responses."""
 
     def __init__(self, session: AsyncSession) -> None:
         """Bind the repository to a request-scoped session.
 
         Args:
-            session: Открытая async-сессия запроса/операции.
+            session: Open async session of the request/operation.
         """
         self._session = session
 
@@ -231,10 +231,10 @@ class GeoCacheRepository:
         """Read a cached payload if it is fresh.
 
         Args:
-            cache_key: Нормализованный ключ запроса.
+            cache_key: Normalized request key.
 
         Returns:
-            Распарсенный payload или None при промахе/истёкшем TTL.
+            Parsed payload or None on miss/expired TTL.
         """
         result = await self._session.exec(
             select(GeoCache).where(GeoCache.cache_key == cache_key)
@@ -243,7 +243,7 @@ class GeoCacheRepository:
         if row is None:
             return None
 
-        age = utcnow() - row.created_at.replace(tzinfo=timezone.utc)
+        age = utcnow() - row.created_at.replace(tzinfo=UTC)
         if age > timedelta(days=settings.GEO_CACHE_TTL_DAYS):
             await self._session.delete(row)
             await self._session.commit()
@@ -255,8 +255,8 @@ class GeoCacheRepository:
         """Upsert a cached payload.
 
         Args:
-            cache_key: Нормализованный ключ запроса.
-            payload: JSON-сериализуемый ответ внешнего API.
+            cache_key: Normalized request key.
+            payload: JSON-serializable external API response.
         """
         result = await self._session.exec(
             select(GeoCache).where(GeoCache.cache_key == cache_key)

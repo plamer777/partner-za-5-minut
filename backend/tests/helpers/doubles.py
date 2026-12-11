@@ -1,7 +1,7 @@
 """Test doubles for system boundaries: the geo-search client.
 
-Дубль держит контракт `GeoSearchClient`: каждый вызов записывается,
-ответ задаётся скриптом в самом тесте, ошибки инжектируются исключением.
+The double holds the `GeoSearchClient` contract: every call is recorded,
+the answer is scripted inside the test, failures are injected as errors.
 """
 
 from app.infrastructure.geo.client import GeoSearchClient
@@ -17,20 +17,20 @@ class FakeGeoClient(GeoSearchClient):
         self.places_result: list[dict] = []
         self.places_error: Exception | None = None
         self.geocode_calls: list[str] = []
-        self.places_calls: list[tuple[float, float, int]] = []
+        self.places_calls: list[tuple[float, float, list[tuple[str, str]], int]] = []
         self.closed = False
 
     async def geocode(self, address: str) -> dict | None:
         """Return the scripted geocode result, recording the call.
 
         Args:
-            address: Адрес из запроса.
+            address: Address from the request.
 
         Returns:
-            Заданный тестом результат или None.
+            Scripted result or None.
 
         Raises:
-            Exception: Заданная тестом ошибка.
+            Exception: Scripted error.
         """
         self.geocode_calls.append(address)
         if self.geocode_error is not None:
@@ -47,18 +47,18 @@ class FakeGeoClient(GeoSearchClient):
         """Return scripted elements, recording the call.
 
         Args:
-            lat: Широта центра.
-            lon: Долгота центра.
-            tags: OSM-теги категории.
-            radius_m: Радиус поиска.
+            lat: Centre latitude.
+            lon: Centre longitude.
+            tags: OSM category tags.
+            radius_m: Search radius.
 
         Returns:
-            Заданный тестом список элементов.
+            Scripted element list.
 
         Raises:
-            Exception: Заданная тестом ошибка.
+            Exception: Scripted error.
         """
-        self.places_calls.append((lat, lon, radius_m))
+        self.places_calls.append((lat, lon, list(tags), radius_m))
         if self.places_error is not None:
             raise self.places_error
         return self.places_result

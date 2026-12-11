@@ -1,51 +1,53 @@
-"""Сборка текста предложения партнёру из шаблона механики и вводов мастера."""
+"""Pitch text assembly: mechanic template + wizard inputs."""
 
+from pydantic import BaseModel, ConfigDict
+
+from app.core.settings import DEFAULT_PITCH_TEMPLATE
 from app.infrastructure.persistence.models import Mechanic, Niche
 
-DEFAULT_PITCH_TEMPLATE = (
-    "Здравствуйте! Я {author}, у меня {from_niche} по соседству с вами. "
-    "Наши клиенты — одна аудитория, и я хочу предложить простую механику "
-    "взаимных рекомендаций: {offer}. "
-    "Для вас это бесплатный канал новых клиентов, для нас — тоже. "
-    "Могу показать детали за 10 минут — подскажите, когда удобно?"
-)
+
+class PitchContext(BaseModel):
+    """Everything substituted into the pitch template.
+
+    Attributes:
+        from_niche: Author's niche.
+        to_niche: Partner niche.
+        mechanic: Chosen mechanic (provides the default offer).
+        to_business_name: Name of the real addressee business, if chosen.
+        author_name: How the author signs.
+        offer_text: Offer conditions from the user.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    from_niche: Niche
+    to_niche: Niche
+    mechanic: Mechanic
+    to_business_name: str | None
+    author_name: str | None
+    offer_text: str
 
 
 class PitchRenderer:
-    """Рендерит текст питча подстановкой контекста в шаблон."""
+    """Renders the pitch text by substituting context into a template."""
 
-    def render(
-        self,
-        template: str,
-        *,
-        from_niche: Niche,
-        to_niche: Niche,
-        mechanic: Mechanic,
-        to_business_name: str | None,
-        author_name: str | None,
-        offer_text: str,
-    ) -> str:
+    def render(self, template: str, context: PitchContext) -> str:
         """Render the pitch text for a proposal.
 
         Args:
-            template: Шаблон механики с плейсхолдерами; пустой → дефолтный.
-            from_niche: Ниша автора предложения.
-            to_niche: Ниша партнёра.
-            mechanic: Выбранная механика (даёт оффер по умолчанию).
-            to_business_name: Имя реального бизнеса-адресата, если выбран.
-            author_name: Как подписывается автор.
-            offer_text: Условия оффера от пользователя; пустой → дефолт механики.
+            template: Mechanic template with placeholders; empty → default.
+            context: Substitution values.
 
         Returns:
-            Готовый текст предложения для отправки партнёру.
+            Ready proposal text to send to the partner.
         """
-        offer = offer_text.strip() or mechanic.default_offer
-        addressee = to_business_name or to_niche.name
+        offer = context.offer_text.strip() or context.mechanic.default_offer
+        addressee = context.to_business_name or context.to_niche.name
 
         return (template or DEFAULT_PITCH_TEMPLATE).format(
-            from_niche=from_niche.name.lower(),
-            to_niche=to_niche.name.lower(),
+            from_niche=context.from_niche.name.lower(),
+            to_niche=context.to_niche.name.lower(),
             to_business=addressee,
-            author=author_name or "владелец бизнеса",
+            author=context.author_name or "владелец бизнеса",
             offer=offer,
         ).strip()

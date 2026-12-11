@@ -1,5 +1,6 @@
 """FastAPI application factory and wiring."""
 
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -10,7 +11,6 @@ from fastapi.staticfiles import StaticFiles
 from app.api.v1 import catalog, nearby, proposals
 from app.core.container import Container
 from app.core.settings import Settings, settings
-from app.domain.exceptions import ExternalServiceError, NotFoundError
 from app.infrastructure.geo.client import GeoSearchClient
 
 
@@ -21,11 +21,11 @@ def create_app(
     """Build the FastAPI app with its composition root.
 
     Args:
-        config: Настройки; без аргумента — общий `settings`.
-        geo_client: Подмена geo-клиента (тесты); без аргумента — OsmClient.
+        config: Settings; without it — the shared `settings`.
+        geo_client: Geo client override (tests); without it — OsmClient.
 
     Returns:
-        Готовое ASGI-приложение.
+        Ready ASGI application.
     """
     resolved_config = config or settings
 
@@ -34,16 +34,18 @@ def create_app(
         """Init the container on startup and release it on shutdown.
 
         Args:
-            app: Экземпляр FastAPI.
+            app: FastAPI instance.
 
         Yields:
-            Управление приложению между startup и shutdown.
+            Control to the app between startup and shutdown.
         """
         container = Container(resolved_config, geo_client)
         await container.init()
         app.state.container = container
-        yield
-        await container.aclose()
+        try:
+            yield
+        finally:
+            await container.aclose()
 
     app = FastAPI(title="Партнёр за 5 минут", lifespan=lifespan)
     _register_handlers(app)
@@ -59,46 +61,35 @@ def create_app(
 
 
 def _register_handlers(app: FastAPI) -> None:
-    """Attach exception handlers and the liveness probe.
+    """Attach the catch-all handler and the liveness probe.
 
     Args:
-        app: Экземпляр FastAPI.
+        app: FastAPI instance.
     """
 
-    @app.exception_handler(NotFoundError)
-    def handle_not_found(request: Request, exc: NotFoundError) -> JSONResponse:
-        """Map domain misses to 404.
+    @app.exception_handler(Exception)
+    def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+        """Return a safe 500 for errors outside the domain contract.
 
         Args:
-            request: Запрос.
-            exc: Доменное исключение.
+            request: Request.
+            exc: Unexpected exception.
 
         Returns:
-            JSONResponse 404.
+            JSONResponse 500 without internal details.
         """
         del request
-        return JSONResponse(status_code=404, content={"detail": str(exc)})
-
-    @app.exception_handler(ExternalServiceError)
-    def handle_external(request: Request, exc: ExternalServiceError) -> JSONResponse:
-        """Map external provider failures to 502.
-
-        Args:
-            request: Запрос.
-            exc: Ошибка внешнего сервиса.
-
-        Returns:
-            JSONResponse 502.
-        """
-        del request
-        return JSONResponse(status_code=502, content={"detail": str(exc)})
+        logging.getLogger(__name__).error("unhandled error", exc_info=exc)
+        return JSONResponse(
+            status_code=500, content={"detail": "internal error"}
+        )
 
     @app.get("/api/health")
     def health() -> dict:
         """Liveness probe.
 
         Returns:
-            Статус приложения.
+            App status.
         """
         return {"status": "ok"}
 

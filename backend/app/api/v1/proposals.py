@@ -15,11 +15,11 @@ async def create_proposal(
     """Create a proposal and return its public card.
 
     Args:
-        body: Вводы мастера.
-        service: Use case предложений.
+        body: Wizard inputs.
+        service: Proposal use case.
 
     Returns:
-        Карточка предложения с share-ссылкой.
+        Proposal card with the share link.
     """
     return await service.create(body)
 
@@ -32,10 +32,10 @@ async def get_proposal(
     """Fetch a proposal card and count the view.
 
     Args:
-        proposal_id: Публичный идентификатор.
-        service: Use case предложений.
+        proposal_id: Public identifier.
+        service: Proposal use case.
 
     Returns:
-        Карточка предложения.
+        Proposal card.
     """
     return await service.get_and_register_view(proposal_id)

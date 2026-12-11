@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProposalCreate(BaseModel):
-    """Вводы мастера для генерации предложения."""
+    """Wizard inputs for proposal generation."""
 
     from_slug: str
     to_slug: str
@@ -16,7 +16,7 @@ class ProposalCreate(BaseModel):
 
 
 class ProposalOut(BaseModel):
-    """Публичная карточка предложения по share-ссылке."""
+    """Public proposal card served at the share link."""
 
     model_config = ConfigDict(frozen=True)
 

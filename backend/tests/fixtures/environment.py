@@ -5,7 +5,6 @@ in tests should silently re-read it.
 """
 
 import pytest
-
 from app.core.settings import Settings
 
 

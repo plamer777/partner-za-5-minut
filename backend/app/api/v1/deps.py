@@ -15,10 +15,10 @@ def get_container(request: Request) -> Container:
     """Return the app-level container.
 
     Args:
-        request: Текущий HTTP-запрос.
+        request: Current HTTP request.
 
     Returns:
-        Container из app.state.
+        Container from app.state.
     """
     return request.app.state.container
 
@@ -29,13 +29,16 @@ async def get_session(
     """Yield a request-scoped session.
 
     Args:
-        container: Контейнер приложения.
+        container: Application container.
 
     Yields:
-        Открытая сессия, закрывается после запроса.
+        Open session, closed after the request.
     """
-    async with container.open_session() as session:
+    session = container.open_session()
+    try:
         yield session
+    finally:
+        await session.close()
 
 
 def get_catalog_service(
@@ -45,8 +48,8 @@ def get_catalog_service(
     """Build the catalog use case for the request.
 
     Args:
-        session: Сессия запроса.
-        container: Контейнер приложения.
+        session: Request session.
+        container: Application container.
 
     Returns:
         CatalogService.
@@ -61,8 +64,8 @@ def get_proposal_service(
     """Build the proposal use case for the request.
 
     Args:
-        session: Сессия запроса.
-        container: Контейнер приложения.
+        session: Request session.
+        container: Application container.
 
     Returns:
         ProposalService.
@@ -77,8 +80,8 @@ def get_nearby_service(
     """Build the nearby use case for the request.
 
     Args:
-        session: Сессия запроса.
-        container: Контейнер приложения.
+        session: Request session.
+        container: Application container.
 
     Returns:
         NearbyService.

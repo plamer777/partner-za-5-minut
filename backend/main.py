@@ -2,13 +2,12 @@ import logging
 import sys
 from pathlib import Path
 
-# backend/ в path для пакета app при запуске из корня репозитория.
+# Put backend/ on sys.path for the `app` package when run from the repo root.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import uvicorn  # noqa: E402
-
-from app.core.settings import settings  # noqa: E402
-from app.main import app  # noqa: E402
+import uvicorn
+from app.core.settings import settings
+from app.main import app
 
 logging.basicConfig(
     level=logging.INFO,

@@ -1,4 +1,4 @@
-"""Use cases справочника: ниши, партнёрские связки, механики."""
+"""Catalog use cases: niches, partner fits, mechanics."""
 
 from app.domain.exceptions import NotFoundError
 from app.infrastructure.persistence.repositories import CatalogRepository
@@ -6,13 +6,13 @@ from app.schemas.catalog import MechanicOut, NicheOut, PartnerOut
 
 
 class CatalogService:
-    """Отдаёт каталог ниш и рекомендации мастера."""
+    """Serves the niche catalog and wizard recommendations."""
 
     def __init__(self, catalog_repo: CatalogRepository) -> None:
         """Wire the service to the catalog repository.
 
         Args:
-            catalog_repo: Репозиторий справочника запроса.
+            catalog_repo: Catalog repository of the request.
         """
         self._catalog_repo = catalog_repo
 
@@ -20,7 +20,7 @@ class CatalogService:
         """List all niches for the wizard's first step.
 
         Returns:
-            Ниши в каталожном порядке.
+            Niches in catalog order.
         """
         niches = await self._catalog_repo.list_niches()
         return [
@@ -32,17 +32,17 @@ class CatalogService:
         """List partner niches for the given niche.
 
         Args:
-            niche_slug: Слаг выбранной ниши.
+            niche_slug: Slug of the chosen niche.
 
         Returns:
-            Партнёрские ниши по убыванию силы связки.
+            Partner niches by descending fit score.
 
         Raises:
-            NotFoundError: Ниша с таким slug не существует.
+            NotFoundError: No niche with that slug.
         """
         niche = await self._catalog_repo.find_niche(niche_slug)
         if niche is None:
-            raise NotFoundError(f"niche '{niche_slug}'")
+            raise NotFoundError("niche", niche_slug)
 
         fits = await self._catalog_repo.list_partner_fits(niche.id)
         return [
@@ -60,23 +60,23 @@ class CatalogService:
         """List mechanics recommended for a niche pair.
 
         Args:
-            from_slug: Слаг исходной ниши.
-            to_slug: Слаг ниши-партнёра.
+            from_slug: Slug of the source niche.
+            to_slug: Slug of the partner niche.
 
         Returns:
-            Рекомендованные механики связки.
+            Recommended mechanics of the pair.
 
         Raises:
-            NotFoundError: Ниша или пара не существуют в матрице.
+            NotFoundError: Niche or pair missing from the matrix.
         """
         from_niche = await self._catalog_repo.find_niche(from_slug)
         to_niche = await self._catalog_repo.find_niche(to_slug)
         if from_niche is None or to_niche is None:
-            raise NotFoundError("niche")
+            raise NotFoundError("niche", f"{from_slug}/{to_slug}")
 
         fit = await self._catalog_repo.find_partner_fit(from_niche.id, to_niche.id)
         if fit is None:
-            raise NotFoundError(f"fit '{from_slug}'→'{to_slug}'")
+            raise NotFoundError("fit", f"{from_slug}→{to_slug}")
 
         mechanics = await self._catalog_repo.list_fit_mechanics(fit.id)
         return [

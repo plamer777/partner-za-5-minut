@@ -7,14 +7,14 @@ from alembic import context
 from sqlalchemy import Connection, pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-# backend/ в path для пакета app при запуске alembic из репозитория.
+# Put backend/ on sys.path for the `app` package when alembic runs from the repo.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.core.settings import settings  # noqa: E402
-from app.infrastructure.persistence.models import SQLModel  # noqa: E402
+from app.core.settings import settings
+from app.infrastructure.persistence.models import SQLModel
 
 config = context.config
-# URL из вызова (set_main_option, -x, ini) важнее дефолта из settings.
+# A URL passed by the caller (set_main_option, -x, ini) beats the settings default.
 if not config.get_main_option("sqlalchemy.url"):
     config.set_main_option("sqlalchemy.url", settings.database_url)
 
@@ -40,7 +40,7 @@ def do_run_migrations(connection: Connection) -> None:
     """Configure the context on a sync connection and run migrations.
 
     Args:
-        connection: Синхронная обёртка соединения внутри async-движка.
+        connection: Sync connection wrapper inside the async engine.
     """
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():

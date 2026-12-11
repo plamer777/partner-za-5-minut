@@ -10,8 +10,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
-# Маппинг «наша ниша партнёра → теги OSM» для поиска реальных бизнесов рядом.
-# Только справочник внешней интеграции; предметный контент живёт в catalog.json.
+# Partner niche slug -> OSM tags used by the nearby search.
+# External-integration lookup only; domain content lives in catalog.json.
 NICHE_OSM_TAGS: dict[str, list[tuple[str, str]]] = {
     "coffee": [("amenity", "cafe")],
     "cafe": [("amenity", "restaurant"), ("amenity", "cafe")],
@@ -32,6 +32,15 @@ NICHE_OSM_TAGS: dict[str, list[tuple[str, str]]] = {
     "repair": [("craft", "builder"), ("shop", "paint")],
 }
 
+# Fallback pitch when a pair has no template of its own.
+DEFAULT_PITCH_TEMPLATE = (
+    "Здравствуйте! Я {author}, у меня {from_niche} по соседству с вами. "
+    "Наши клиенты — одна аудитория, и я хочу предложить простую механику "
+    "взаимных рекомендаций: {offer}. "
+    "Для вас это бесплатный канал новых клиентов, для нас — тоже. "
+    "Могу показать детали за 10 минут — подскажите, когда удобно?"
+)
+
 
 class Settings(BaseSettings):
     """Typed view over `.env` / process environment variables."""
@@ -50,15 +59,17 @@ class Settings(BaseSettings):
     # Dev default matching .env.example; production values come from env.
     DB_PASSWORD: str = "postgres"  # noqa: S105
     DB_NAME: str = "partnerfinder"
-    # Полный URL переопределяет сборку из частей (managed БД на деплое).
+    # A full URL overrides the assembled one (managed DB on deploy).
     DATABASE_URL: str | None = None
+
+    DB_POOL_PRE_PING: bool = True
 
     FRONTEND_DIR: str = str(REPO_ROOT / "frontend")
 
-    # OpenStreetMap: Nominatim + Overpass — публичные API с лимитами,
-    # поэтому все ответы кэшируются в geo_cache.
+    # OpenStreetMap: Nominatim and Overpass are rate-limited public APIs,
+    # so every response is cached in geo_cache.
     OSM_NOMINATIM_URL: str = "https://nominatim.openstreetmap.org/search"
-    # Список зеркал Overpass через запятую — основной инстанс часто деградирует.
+    # Overpass mirrors in fallback order — the main instance degrades often.
     OSM_OVERPASS_URLS: str = (
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter,"
         "https://overpass-api.de/api/interpreter,"
@@ -75,11 +86,11 @@ class Settings(BaseSettings):
     def database_url(self) -> str:
         """Resolve the SQLAlchemy URL: explicit DATABASE_URL or DB_* parts.
 
-        Managed-хостинги отдают DSN как `postgresql://` — драйвер
-        подменяем на asyncpg, если он не указан явно.
+        Managed hostings hand out `postgresql://` DSNs — swap the driver
+        for asyncpg unless one is already specified.
 
         Returns:
-            DSN в формате `postgresql+asyncpg://`.
+            DSN in `postgresql+asyncpg://` form.
         """
         url = self.DATABASE_URL or (
             f"postgresql+asyncpg://{self.DB_USER}:{self.DB_PASSWORD}"

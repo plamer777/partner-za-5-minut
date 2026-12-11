@@ -1,23 +1,23 @@
-"""Контракт geo-поискового клиента (граница системы — внешняя сеть)."""
+"""Geo-search client contract (system boundary — external network)."""
 
 from abc import ABC, abstractmethod
 
 
 class GeoSearchClient(ABC):
-    """Поиск реальных бизнесов по адресу и категории."""
+    """Finds real businesses by address and category."""
 
     @abstractmethod
     async def geocode(self, address: str) -> dict | None:
         """Resolve an address string to coordinates.
 
         Args:
-            address: Адрес в свободной форме.
+            address: Free-form address.
 
         Returns:
-            dict с lat/lon/display или None, если адрес не найден.
+            dict (lat, lon, display) or None when the address misses.
 
         Raises:
-            ExternalServiceError: Геокодер недоступен или ответил ошибкой.
+            ExternalServiceError: Geocoder unreachable or erroring.
         """
 
     @abstractmethod
@@ -31,18 +31,18 @@ class GeoSearchClient(ABC):
         """List businesses near the point matching OSM tags.
 
         Args:
-            lat: Широта точки поиска.
-            lon: Долгота точки поиска.
-            tags: Пары (ключ, значение) OSM-тегов категории.
-            radius_m: Радиус поиска в метрах.
+            lat: Latitude of the search centre.
+            lon: Longitude of the search centre.
+            tags: (key, value) OSM tag pairs of the category.
+            radius_m: Search radius in metres.
 
         Returns:
-            Сырые элементы выборки с тегами и координатами.
+            Raw elements with tags and coordinates.
 
         Raises:
-            ExternalServiceError: Провайдер недоступен или ответил ошибкой.
+            ExternalServiceError: Provider unreachable or erroring.
         """
 
     @abstractmethod
     async def aclose(self) -> None:
-        """Release the client resources (HTTP pool и т.п.)."""
+        """Release the client resources (HTTP pool etc.)."""

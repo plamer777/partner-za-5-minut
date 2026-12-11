@@ -1,4 +1,4 @@
-"""Use case: генерация и выдача предложений о партнёрстве."""
+"""Use case: generate and serve partnership proposals."""
 
 from app.domain.exceptions import NotFoundError
 from app.infrastructure.persistence.models import Mechanic, Niche, Proposal
@@ -7,11 +7,11 @@ from app.infrastructure.persistence.repositories import (
     ProposalRepository,
 )
 from app.schemas.proposals import ProposalCreate, ProposalOut
-from app.services.pitch import PitchRenderer
+from app.services.pitch import PitchContext, PitchRenderer
 
 
 class ProposalService:
-    """Собирает предложение: связка + механика + питч + публичная ссылка."""
+    """Assembles a proposal: pair + mechanic + pitch + public link."""
 
     def __init__(
         self,
@@ -22,9 +22,9 @@ class ProposalService:
         """Wire repositories and the pitch renderer.
 
         Args:
-            catalog_repo: Репозиторий справочника.
-            proposal_repo: Репозиторий предложений.
-            pitch_renderer: Рендерер текста питча.
+            catalog_repo: Catalog repository.
+            proposal_repo: Proposal repository.
+            pitch_renderer: Pitch text renderer.
         """
         self._catalog_repo = catalog_repo
         self._proposal_repo = proposal_repo
@@ -34,24 +34,26 @@ class ProposalService:
         """Create a proposal and return its public card.
 
         Args:
-            body: Вводы мастера (слаги, оффер, адресат).
+            body: Wizard inputs (slugs, offer, addressee).
 
         Returns:
-            Карточка предложения с share-ссылкой.
+            Proposal card with the share link.
 
         Raises:
-            NotFoundError: Неизвестный slug ниши/механики или пара не в матрице.
+            NotFoundError: Unknown niche/mechanic slug or pair not in matrix.
         """
         from_niche, to_niche, mechanic, template = await self._resolve_inputs(body)
 
         pitch_text = self._pitch_renderer.render(
             template,
-            from_niche=from_niche,
-            to_niche=to_niche,
-            mechanic=mechanic,
-            to_business_name=body.to_business_name,
-            author_name=body.author_name,
-            offer_text=body.offer_text,
+            PitchContext(
+                from_niche=from_niche,
+                to_niche=to_niche,
+                mechanic=mechanic,
+                to_business_name=body.to_business_name,
+                author_name=body.author_name,
+                offer_text=body.offer_text,
+            ),
         )
 
         proposal = await self._proposal_repo.save(
@@ -72,23 +74,23 @@ class ProposalService:
         """Fetch a proposal card and count the view.
 
         Args:
-            proposal_id: Публичный идентификатор предложения.
+            proposal_id: Public proposal identifier.
 
         Returns:
-            Карточка предложения.
+            Proposal card.
 
         Raises:
-            NotFoundError: Предложение с таким id не существует.
+            NotFoundError: No proposal with that id.
         """
         proposal = await self._proposal_repo.get_by_id(proposal_id)
         if proposal is None:
-            raise NotFoundError(f"proposal '{proposal_id}'")
+            raise NotFoundError("proposal", proposal_id)
 
         from_niche = await self._catalog_repo.get_niche(proposal.from_niche_id)
         to_niche = await self._catalog_repo.get_niche(proposal.to_niche_id)
         mechanic = await self._catalog_repo.get_mechanic(proposal.mechanic_id)
         if from_niche is None or to_niche is None or mechanic is None:
-            raise NotFoundError(f"proposal '{proposal_id}' references")
+            raise NotFoundError("proposal-references", proposal_id)
 
         proposal = await self._proposal_repo.register_view(proposal)
         return self._to_out(proposal, from_niche, to_niche, mechanic)
@@ -99,23 +101,26 @@ class ProposalService:
         """Validate slugs and pick the pitch template for the pair+mechanic.
 
         Args:
-            body: Вводы мастера.
+            body: Wizard inputs.
 
         Returns:
             (from_niche, to_niche, mechanic, pitch_template).
 
         Raises:
-            NotFoundError: Любой slug неизвестен или механика не рекомендована паре.
+            NotFoundError: Any unknown slug or unrecommended mechanic.
         """
         from_niche = await self._catalog_repo.find_niche(body.from_slug)
         to_niche = await self._catalog_repo.find_niche(body.to_slug)
         mechanic = await self._catalog_repo.find_mechanic(body.mechanic_slug)
         if from_niche is None or to_niche is None or mechanic is None:
-            raise NotFoundError("niche or mechanic slug")
+            raise NotFoundError(
+                "niche-or-mechanic",
+                f"{body.from_slug}/{body.to_slug}/{body.mechanic_slug}",
+            )
 
         fit = await self._catalog_repo.find_partner_fit(from_niche.id, to_niche.id)
         if fit is None:
-            raise NotFoundError(f"fit '{body.from_slug}'→'{body.to_slug}'")
+            raise NotFoundError("fit", f"{body.from_slug}→{body.to_slug}")
 
         fit_mechanic = await self._catalog_repo.find_fit_mechanic(fit.id, mechanic.id)
         template = fit_mechanic.pitch_template if fit_mechanic else ""
@@ -131,13 +136,13 @@ class ProposalService:
         """Map the record to its public card.
 
         Args:
-            proposal: Запись предложения.
-            from_niche: Ниша автора.
-            to_niche: Ниша партнёра.
-            mechanic: Механика.
+            proposal: Proposal record.
+            from_niche: Author niche.
+            to_niche: Partner niche.
+            mechanic: Mechanic.
 
         Returns:
-            ProposalOut для API-ответа.
+            ProposalOut for the API response.
         """
         return ProposalOut(
             id=proposal.id,

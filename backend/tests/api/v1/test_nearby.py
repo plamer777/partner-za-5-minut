@@ -1,31 +1,19 @@
 """Tests for the /nearby endpoint: geo boundary is a scripted fake."""
 
 import httpx
-
 from app.domain.exceptions import ExternalServiceError
+
+from tests.helpers.builders import geocode_result, osm_place
 from tests.helpers.doubles import FakeGeoClient
 
-GEOCODE_HIT = {"lat": 55.7558, "lon": 37.6173, "display": "Москва, Тверская 1"}
-NAMED_PLACE = {
-    "type": "node",
-    "lat": 55.756,
-    "lon": 37.617,
-    "tags": {"name": "Ближняя кофейня", "amenity": "cafe"},
-}
-FAR_PLACE = {
-    "type": "node",
-    "lat": 55.76,
-    "lon": 37.62,
-    "tags": {"name": "Дальняя кофейня", "amenity": "cafe"},
-}
-UNNAMED_PLACE = {"type": "node", "lat": 55.7559, "lon": 37.6172, "tags": {"amenity": "cafe"}}
+CENTER_LAT, CENTER_LON = 55.7558, 37.6173
 
 
 async def test_unknown_niche_returns_404_and_never_calls_geo(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,
 ) -> None:
-    """Guard до эффекта: неизвестная ниша не трогает внешний API."""
+    """Guard before effect: an unknown niche never touches the external API."""
     response = await http_client.get(
         "/api/v1/nearby", params={"address": "Москва, Тверская 1", "niche_slug": "xxx"}
     )
@@ -39,7 +27,7 @@ async def test_unresolvable_address_returns_404(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,
 ) -> None:
-    """Промах геокодера — 404; поиск мест при этом не вызывается."""
+    """Geocoder miss maps to 404; the places search is never called."""
     fake_geo.geocode_result = None
 
     response = await http_client.get(
@@ -54,8 +42,8 @@ async def test_geocoder_failure_maps_to_502(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,
 ) -> None:
-    """Отказ внешнего геокодера — 502, а не 500."""
-    fake_geo.geocode_error = ExternalServiceError("nominatim down")
+    """External geocoder outage maps to 502, not 500."""
+    fake_geo.geocode_error = ExternalServiceError("Nominatim", "down")
 
     response = await http_client.get(
         "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}
@@ -67,9 +55,9 @@ async def test_overpass_failure_maps_to_502(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,
 ) -> None:
-    """Отказ поиска рядом — 502."""
-    fake_geo.geocode_result = GEOCODE_HIT
-    fake_geo.places_error = ExternalServiceError("all mirrors down")
+    """Nearby-search outage maps to 502."""
+    fake_geo.geocode_result = geocode_result(CENTER_LAT, CENTER_LON, "Москва")
+    fake_geo.places_error = ExternalServiceError("Overpass", "all mirrors down")
 
     response = await http_client.get(
         "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}
@@ -81,9 +69,16 @@ async def test_places_sorted_by_distance_and_unnamed_filtered(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,
 ) -> None:
-    """Места сортируются по дистанции; безымянные отсекаются."""
-    fake_geo.geocode_result = GEOCODE_HIT
-    fake_geo.places_result = [FAR_PLACE, UNNAMED_PLACE, NAMED_PLACE]
+    """Places are sorted by distance; unnamed elements are dropped."""
+    fake_geo.geocode_result = geocode_result(CENTER_LAT, CENTER_LON, "Москва")
+    fake_geo.places_result = [
+        # ~470 m from centre — must come second after sorting.
+        osm_place("Дальняя кофейня", 55.760, 37.620, amenity="cafe"),
+        # Unnamed — must be filtered out entirely.
+        osm_place(None, 55.7559, 37.6172, amenity="cafe"),
+        # ~30 m from centre — must come first.
+        osm_place("Ближняя кофейня", 55.756, 37.617, amenity="cafe"),
+    ]
 
     response = await http_client.get(
         "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}
@@ -91,7 +86,6 @@ async def test_places_sorted_by_distance_and_unnamed_filtered(
 
     assert response.status_code == 200
     places = response.json()["places"]
-    # NAMED_PLACE ближе FAR_PLACE к точке геокодинга; безымянный отсеян.
     assert [p["name"] for p in places] == ["Ближняя кофейня", "Дальняя кофейня"]
     assert places[0]["distance_m"] < places[1]["distance_m"]
 
@@ -100,9 +94,9 @@ async def test_repeated_request_hits_cache_without_geo_calls(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,
 ) -> None:
-    """Повторный запрос по тому же адресу — из кэша, без вызовов API."""
-    fake_geo.geocode_result = GEOCODE_HIT
-    fake_geo.places_result = [NAMED_PLACE]
+    """A repeated request for the same address is served from the cache."""
+    fake_geo.geocode_result = geocode_result(CENTER_LAT, CENTER_LON, "Москва")
+    fake_geo.places_result = [osm_place("Ближняя кофейня", 55.756, 37.617)]
 
     params = {"address": "Москва, Тверская 1", "niche_slug": "coffee"}
     first = await http_client.get("/api/v1/nearby", params=params)

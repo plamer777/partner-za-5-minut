@@ -1,9 +1,9 @@
-"""OpenStreetMap client: Nominatim (геокодинг) + Overpass (поиск рядом).
+"""OpenStreetMap client: Nominatim (geocoding) + Overpass (nearby search).
 
-Публичные эндпоинты OSM жёстко лимитированы (Nominatim — 1 rps с
-User-Agent), поэтому клиент тонкий: кэширование — уровнем выше, в
-NearbyService через GeoCacheRepository. Overpass деградирует часто,
-поэтому инстансы перебираются по списку OSM_OVERPASS_URLS.
+The public OSM endpoints are heavily rate-limited (Nominatim allows 1 rps
+with a User-Agent), so the client stays thin: caching lives one level up,
+in NearbyService via GeoCacheRepository. Overpass degrades frequently —
+its instances are tried in OSM_OVERPASS_URLS order.
 """
 
 import httpx
@@ -14,13 +14,13 @@ from app.infrastructure.geo.client import GeoSearchClient
 
 
 class OsmClient(GeoSearchClient):
-    """Async-реализация geo-поиска поверх публичных API OSM."""
+    """Async geo search over the public OSM APIs."""
 
     def __init__(self, config: Settings) -> None:
         """Create the HTTP client with required headers and timeouts.
 
         Args:
-            config: Настройки с URL провайдеров и таймаутом.
+            config: Settings carrying provider URLs and the timeout.
         """
         self._config = config
         self._http = httpx.AsyncClient(
@@ -32,13 +32,13 @@ class OsmClient(GeoSearchClient):
         """Resolve an address via Nominatim.
 
         Args:
-            address: Адрес в свободной форме.
+            address: Free-form address.
 
         Returns:
-            dict с lat/lon/display или None, если адрес не найден.
+            dict (lat, lon, display) or None when the address misses.
 
         Raises:
-            ExternalServiceError: Геокодер недоступен или ответил ошибкой.
+            ExternalServiceError: Geocoder unreachable or erroring.
         """
         params = {
             "q": address,
@@ -51,7 +51,7 @@ class OsmClient(GeoSearchClient):
             resp.raise_for_status()
             results = resp.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ExternalServiceError(f"Nominatim request failed: {exc}") from exc
+            raise ExternalServiceError("Nominatim", exc) from exc
 
         if not results:
             return None
@@ -73,16 +73,16 @@ class OsmClient(GeoSearchClient):
         """Query Overpass mirrors for named businesses near the point.
 
         Args:
-            lat: Широта точки поиска.
-            lon: Долгота точки поиска.
-            tags: Пары (ключ, значение) OSM-тегов категории.
-            radius_m: Радиус поиска в метрах.
+            lat: Latitude of the search centre.
+            lon: Longitude of the search centre.
+            tags: (key, value) OSM tag pairs of the category.
+            radius_m: Search radius in metres.
 
         Returns:
-            Элементы Overpass с тегами и координатами.
+            Overpass elements with tags and coordinates.
 
         Raises:
-            ExternalServiceError: Все зеркала Overpass недоступны.
+            ExternalServiceError: Every Overpass mirror failed.
         """
         selectors = "".join(
             f'nwr(around:{radius_m},{lat},{lon})["{k}"="{v}"];' for k, v in tags
@@ -100,7 +100,7 @@ class OsmClient(GeoSearchClient):
             except (httpx.HTTPError, ValueError) as exc:
                 last_error = exc
 
-        raise ExternalServiceError(f"Overpass request failed: {last_error}")
+        raise ExternalServiceError("Overpass", last_error)
 
     async def aclose(self) -> None:
         """Release the HTTP connection pool."""

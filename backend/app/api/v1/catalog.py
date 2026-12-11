@@ -14,10 +14,10 @@ async def list_niches(
     """List all niches for the wizard's first step.
 
     Args:
-        service: Use case справочника.
+        service: Catalog use case.
 
     Returns:
-        Список ниш.
+        List of niches.
     """
     return await service.list_niches()
 
@@ -30,11 +30,11 @@ async def list_partners(
     """List partner niches for the given niche.
 
     Args:
-        slug: Слаг выбранной ниши.
-        service: Use case справочника.
+        slug: Slug of the chosen niche.
+        service: Catalog use case.
 
     Returns:
-        Партнёрские ниши по убыванию силы связки.
+        Partner niches by descending fit score.
     """
     return await service.list_partners(slug)
 
@@ -48,11 +48,11 @@ async def list_mechanics(
     """List mechanics recommended for a niche pair.
 
     Args:
-        from_slug: Слаг исходной ниши.
-        to_slug: Слаг ниши-партнёра.
-        service: Use case справочника.
+        from_slug: Slug of the source niche.
+        to_slug: Slug of the partner niche.
+        service: Catalog use case.
 
     Returns:
-        Рекомендованные механики связки.
+        Recommended mechanics of the pair.
     """
     return await service.list_mechanics(from_slug, to_slug)

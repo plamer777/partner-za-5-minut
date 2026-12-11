@@ -14,13 +14,12 @@ import pytest
 import pytest_asyncio
 from alembic import command
 from alembic.config import Config
+from app.core.settings import Settings, settings
+from app.infrastructure.persistence.seeding import CatalogSeeder
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 from testcontainers.postgres import PostgresContainer
-
-from app.core.settings import Settings, settings
-from app.infrastructure.persistence.seeding import CatalogSeeder
 
 TEST_DATABASE_NAME = "partner_finder_test"
 TEST_DB_USER = "postgres"
@@ -28,7 +27,7 @@ TEST_DB_PASSWORD = "postgres"  # noqa: S105 — disposable container credentials
 TEST_PG_IMAGE = "postgres:17"
 ALEMBIC_INI_PATH = Path(__file__).resolve().parents[2] / "alembic.ini"
 
-# Мутируемые таблицы; справочник (niches/fits/mechanics) сеется раз на сессию.
+# Mutable tables; the catalog (niches/fits/mechanics) is seeded once per session.
 MUTABLE_TABLES = ("proposals", "geo_cache")
 
 
@@ -130,6 +129,7 @@ async def clean_mutable_tables(
     Yields:
         Control for the test body, with a cleanup pass afterwards.
     """
+    del seeded_catalog  # ordering dependency only: catalog first, cleanup after
     if not migrated_test_settings.DB_NAME.endswith("_test"):
         pytest.skip("refusing to truncate a non-test database")
     await _clear(test_engine)

@@ -1,8 +1,8 @@
-"""Загрузка базы знаний из catalog.json в пустую БД.
+"""Load the knowledge base from catalog.json into an empty database.
 
-Контент живёт в JSON (данные, не код): ниши, матрица синергий,
-механики и шаблоны питчей. Сидер идемпотентен — при непустой
-таблице niches выходит без записей.
+Content lives in JSON (data, not code): niches, the synergy matrix,
+mechanics and pitch templates. The seeder is idempotent — with a
+non-empty niches table it exits without writing.
 """
 
 import json
@@ -22,13 +22,13 @@ CATALOG_PATH = Path(__file__).resolve().parent / "catalog.json"
 
 
 class CatalogSeeder:
-    """Заполняет справочник из catalog.json при первом старте."""
+    """Fills the catalog from catalog.json on first start."""
 
     def __init__(self, session: AsyncSession) -> None:
         """Bind the seeder to a session.
 
         Args:
-            session: Открытая async-сессия.
+            session: Open async session.
         """
         self._session = session
 
@@ -53,10 +53,10 @@ class CatalogSeeder:
         """Insert niche rows.
 
         Args:
-            niches: Сырые записи ниш из JSON.
+            niches: Raw niche entries from JSON.
 
         Returns:
-            Маппинг slug → созданная Niche.
+            Mapping slug -> created Niche.
         """
         niche_by_slug: dict[str, Niche] = {}
         for row in niches:
@@ -77,10 +77,10 @@ class CatalogSeeder:
         """Insert mechanic rows.
 
         Args:
-            mechanics: Сырые записи механик из JSON.
+            mechanics: Raw mechanic entries from JSON.
 
         Returns:
-            (slug → Mechanic, slug → pitch_template).
+            (slug -> Mechanic, slug -> pitch_template).
         """
         mechanic_by_slug: dict[str, Mechanic] = {}
         template_by_slug: dict[str, str] = {}
@@ -108,10 +108,10 @@ class CatalogSeeder:
         """Insert partner-fit rows with their recommended mechanics.
 
         Args:
-            fits: Сырые записи связок из JSON.
-            niche_by_slug: slug → Niche.
-            mechanic_by_slug: slug → Mechanic.
-            template_by_slug: slug механики → шаблон питча.
+            fits: Raw fit entries from JSON.
+            niche_by_slug: slug -> Niche.
+            mechanic_by_slug: slug -> Mechanic.
+            template_by_slug: mechanic slug -> pitch template.
         """
         for row in fits:
             fit = PartnerFit(

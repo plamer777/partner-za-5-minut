@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from sqlmodel import Field, SQLModel
@@ -8,13 +8,13 @@ def utcnow() -> datetime:
     """Return the current UTC timestamp for default values.
 
     Returns:
-        Текущее время в UTC для default_factory полей.
+        Current time in UTC for `default_factory` fields.
     """
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Niche(SQLModel, table=True):
-    """Тип бизнеса (салон красоты, кофейня, ...)."""
+    """Business type (beauty salon, coffee shop, ...)."""
 
     __tablename__ = "niches"
 
@@ -26,7 +26,7 @@ class Niche(SQLModel, table=True):
 
 
 class PartnerFit(SQLModel, table=True):
-    """Синергия двух ниш: кому и почему подходит партнёр."""
+    """Synergy between two niches: who fits whom and why."""
 
     __tablename__ = "partner_fits"
 
@@ -38,7 +38,7 @@ class PartnerFit(SQLModel, table=True):
 
 
 class Mechanic(SQLModel, table=True):
-    """Механика партнёрства: взаимные купоны, подарок к чеку, ..."""
+    """Partnership mechanic: cross coupons, gift with a check, ..."""
 
     __tablename__ = "mechanics"
 
@@ -51,7 +51,7 @@ class Mechanic(SQLModel, table=True):
 
 
 class FitMechanic(SQLModel, table=True):
-    """Механика, рекомендованная конкретной связке, с шаблоном питча."""
+    """Mechanic recommended for a specific pair, with its pitch template."""
 
     __tablename__ = "fit_mechanics"
 
@@ -62,7 +62,7 @@ class FitMechanic(SQLModel, table=True):
 
 
 class Proposal(SQLModel, table=True):
-    """Сгенерированное предложение о партнёрстве с публичной ссылкой."""
+    """Generated partnership proposal reachable by a public link."""
 
     __tablename__ = "proposals"
 
@@ -80,7 +80,7 @@ class Proposal(SQLModel, table=True):
 
 
 class GeoCache(SQLModel, table=True):
-    """Кэш ответов геокодера и Overpass (внешние API лимитированы)."""
+    """Cached geocoder and Overpass responses (external APIs are limited)."""
 
     __tablename__ = "geo_cache"
 
