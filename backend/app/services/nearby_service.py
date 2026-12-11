@@ -3,7 +3,7 @@
 import math
 
 from app.core.settings import NICHE_OSM_TAGS, Settings
-from app.domain.exceptions import NotFoundError
+from app.domain.exceptions import ExternalServiceError, NotFoundError
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
@@ -59,10 +59,11 @@ class NearbyService:
 
         elements = await self._overpass_cached(geo["lat"], geo["lon"], tags, niche_slug)
         places = self._to_places(elements, geo["lat"], geo["lon"], tags)
+        places = await self._enrich_addresses(places)
         return NearbyOut(
             query=address,
             resolved_address=geo["display"],
-            places=places[: self._config.NEARBY_LIMIT],
+            places=[place for _, place in places][: self._config.NEARBY_LIMIT],
         )
 
     async def _geocode_cached(self, address: str) -> dict | None:
@@ -111,14 +112,66 @@ class NearbyService:
         await self._geo_cache_repo.put_payload(cache_key, elements)
         return elements
 
+    async def _lookup_cached(self, osm_ids: list[str]) -> dict[str, str]:
+        """Address lookup with cache; provider failure degrades to empty.
+
+        Args:
+            osm_ids: OSM ids needing an address.
+
+        Returns:
+            osm_id -> short address for resolvable objects.
+        """
+        cache_key = "addr:" + ",".join(sorted(osm_ids))
+        cached = await self._geo_cache_repo.get_payload(cache_key)
+        if cached is not None:
+            return cached
+
+        try:
+            found = await self._geo_client.lookup_addresses(osm_ids)
+        except ExternalServiceError:
+            # Addresses are an enhancement: a lookup outage must not
+            # fail the whole nearby search.
+            return {}
+        await self._geo_cache_repo.put_payload(cache_key, found)
+        return found
+
+    async def _enrich_addresses(
+        self, places: list[tuple[str, NearbyPlace]]
+    ) -> list[tuple[str, NearbyPlace]]:
+        """Fill missing place addresses via a single provider lookup.
+
+        Args:
+            places: (osm_id, place) pairs sorted by distance.
+
+        Returns:
+            Same pairs with addresses filled where resolvable.
+        """
+        missing = [osm_id for osm_id, place in places if not place.address]
+        if not missing:
+            return places
+
+        found = await self._lookup_cached(missing)
+        if not found:
+            return places
+
+        return [
+            (
+                osm_id,
+                place.model_copy(update={"address": found[osm_id]})
+                if osm_id in found
+                else place,
+            )
+            for osm_id, place in places
+        ]
+
     def _to_places(
         self,
         elements: list[dict],
         lat: float,
         lon: float,
         tags: list[tuple[str, str]],
-    ) -> list[NearbyPlace]:
-        """Keep named elements with coordinates and sort by distance.
+    ) -> list[tuple[str, NearbyPlace]]:
+        """Keep named elements matching the niche tags, sort by distance.
 
         Args:
             elements: Raw Overpass elements.
@@ -127,32 +180,39 @@ class NearbyService:
             tags: Category tags for the place label.
 
         Returns:
-            Ready NearbyPlace objects, nearest first.
+            (osm_id, NearbyPlace) pairs, nearest first.
         """
-        places: list[NearbyPlace] = []
+        places: list[tuple[str, NearbyPlace]] = []
+
         for element in elements:
             el_tags = element.get("tags") or {}
             name = el_tags.get("name")
             el_lat = element.get("lat") or element.get("center", {}).get("lat")
             el_lon = element.get("lon") or element.get("center", {}).get("lon")
-            if not name or el_lat is None or el_lon is None:
+            category = next(
+                (f"{k}={v}" for k, v in tags if el_tags.get(k) == v), None
+            )
+            if not name or el_lat is None or el_lon is None or category is None:
                 continue
 
-            category = next(
-                (f"{k}={v}" for k, v in tags if el_tags.get(k) == v), "business"
+            osm_id = str(element.get("type", "node"))[0].upper() + str(
+                element.get("id", "")
             )
             places.append(
-                NearbyPlace(
-                    name=name,
-                    category=category,
-                    distance_m=self._haversine_m(
-                        lat, lon, float(el_lat), float(el_lon)
+                (
+                    osm_id,
+                    NearbyPlace(
+                        name=name,
+                        category=category,
+                        distance_m=self._haversine_m(
+                            lat, lon, float(el_lat), float(el_lon)
+                        ),
+                        address=self._format_address(el_tags),
                     ),
-                    address=self._format_address(el_tags),
                 )
             )
 
-        places.sort(key=lambda place: place.distance_m)
+        places.sort(key=lambda pair: pair[1].distance_m)
         return places
 
     @staticmethod

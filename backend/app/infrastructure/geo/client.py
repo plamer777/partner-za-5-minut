@@ -44,5 +44,23 @@ class GeoSearchClient(ABC):
         """
 
     @abstractmethod
+    async def lookup_addresses(self, osm_ids: list[str]) -> dict[str, str]:
+        """Resolve short addresses for OSM objects by id.
+
+        The provider computes addresses from spatial context (enclosing
+        building/street), so this fills addresses for POIs that carry no
+        addr:* tags of their own.
+
+        Args:
+            osm_ids: Object ids in "N123" / "W123" / "R123" form.
+
+        Returns:
+            osm_id -> "street, number" for resolvable objects.
+
+        Raises:
+            ExternalServiceError: Provider unreachable or erroring.
+        """
+
+    @abstractmethod
     async def aclose(self) -> None:
         """Release the client resources (HTTP pool etc.)."""

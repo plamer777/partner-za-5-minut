@@ -102,6 +102,75 @@ class OsmClient(GeoSearchClient):
 
         raise ExternalServiceError("Overpass", last_error)
 
+    async def lookup_addresses(self, osm_ids: list[str]) -> dict[str, str]:
+        """Resolve POI addresses via Nominatim /lookup in one request.
+
+        Args:
+            osm_ids: Object ids in "N123" / "W123" / "R123" form.
+
+        Returns:
+            osm_id -> "street, number" (or bare street).
+
+        Raises:
+            ExternalServiceError: Nominatim unreachable or erroring.
+        """
+        if not osm_ids:
+            return {}
+
+        params = {
+            "osm_ids": ",".join(osm_ids),
+            "format": "json",
+            "addressdetails": 1,
+            "accept-language": "ru",
+        }
+        try:
+            resp = await self._http.get(
+                self._config.OSM_NOMINATIM_LOOKUP_URL, params=params
+            )
+            resp.raise_for_status()
+            results = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ExternalServiceError("Nominatim", exc) from exc
+
+        addresses: dict[str, str] = {}
+        for hit in results:
+            key = hit["osm_type"][0].upper() + str(hit["osm_id"])
+            address = self._format_nominatim_address(hit.get("address") or {})
+            if address:
+                addresses[key] = address
+        return addresses
+
+    @staticmethod
+    def _format_nominatim_address(address: dict) -> str | None:
+        """Build a short address from a Nominatim address dict.
+
+        Args:
+            address: Nominatim addressdetails block.
+
+        Returns:
+            "street, number", bare street, or None.
+        """
+        road = next(
+            (
+                address[key]
+                for key in (
+                    "road",
+                    "pedestrian",
+                    "street",
+                    "square",
+                    "place",
+                    "footway",
+                    "neighbourhood",
+                )
+                if address.get(key)
+            ),
+            None,
+        )
+        house = address.get("house_number")
+        if road and house:
+            return f"{road}, {house}"
+        return road
+
     async def aclose(self) -> None:
         """Release the HTTP connection pool."""
         await self._http.aclose()

@@ -36,13 +36,16 @@ def geocode_result(lat: float, lon: float, display: str) -> dict:
     return {"lat": lat, "lon": lon, "display": display}
 
 
-def osm_place(name: str | None, lat: float, lon: float, **tags: str) -> dict:
+def osm_place(
+    name: str | None, lat: float, lon: float, element_id: int = 1, **tags: str
+) -> dict:
     """Build a raw Overpass element.
 
     Args:
         name: POI name; None produces an unnamed element.
         lat: Element latitude.
         lon: Element longitude.
+        element_id: OSM id (needed by the address lookup path).
         **tags: Extra OSM tags (amenity, shop, ...).
 
     Returns:
@@ -51,4 +54,10 @@ def osm_place(name: str | None, lat: float, lon: float, **tags: str) -> dict:
     element_tags = dict(tags)
     if name is not None:
         element_tags["name"] = name
-    return {"type": "node", "lat": lat, "lon": lon, "tags": element_tags}
+    return {
+        "type": "node",
+        "id": element_id,
+        "lat": lat,
+        "lon": lon,
+        "tags": element_tags,
+    }

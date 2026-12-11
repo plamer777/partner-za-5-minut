@@ -89,6 +89,55 @@ async def test_places_sorted_by_distance_and_unnamed_filtered(
     assert places[0]["distance_m"] < places[1]["distance_m"]
 
 
+async def test_places_get_addresses_from_lookup(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+) -> None:
+    """POIs without addr:* tags get an address from the provider lookup."""
+    fake_geo.geocode_result = geocode_result(CENTER_LAT, CENTER_LON, "Москва")
+    fake_geo.places_result = [
+        # Own addr:* tags — lookup must not overwrite them.
+        osm_place(
+            "С адресом",
+            55.756,
+            37.617,
+            element_id=10,
+            amenity="cafe",
+            **{"addr:street": "Тверская", "addr:housenumber": "1"},
+        ),
+        osm_place("Без адреса", 55.757, 37.618, element_id=20, amenity="cafe"),
+    ]
+    fake_geo.lookup_result = {"N20": "Тверская, 2"}
+
+    response = await http_client.get(
+        "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}
+    )
+
+    assert response.status_code == 200
+    by_name = {p["name"]: p["address"] for p in response.json()["places"]}
+    assert by_name["С адресом"] == "Тверская, 1"
+    assert by_name["Без адреса"] == "Тверская, 2"
+
+
+async def test_lookup_failure_degrades_to_missing_addresses(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+) -> None:
+    """Address lookup outage must not fail the search — names still work."""
+    fake_geo.geocode_result = geocode_result(CENTER_LAT, CENTER_LON, "Москва")
+    fake_geo.places_result = [
+        osm_place("Кофейня", 55.756, 37.617, element_id=5, amenity="cafe")
+    ]
+    fake_geo.lookup_error = ExternalServiceError("Nominatim", "down")
+
+    response = await http_client.get(
+        "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["places"][0]["address"] is None
+
+
 async def test_repeated_request_hits_cache_without_geo_calls(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,

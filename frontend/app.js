@@ -48,6 +48,22 @@ const ErrBox = {
   template: `<div class="error-box" v-if="msg">{{ msg }}</div>`,
 };
 
+/* Ссылка «назад»: в предыдущий шаг мастера по `to`, либо по истории
+   браузера (для страницы предложения), с фолбэком на первый шаг. */
+const BackLink = {
+  props: { to: { type: String, default: null }, label: { type: String, default: "назад" } },
+  setup(props) {
+    const router = VueRouter.useRouter();
+    const go = () => {
+      if (props.to) return router.push(props.to);
+      const hasBack = window.history.state && window.history.state.back;
+      return hasBack ? router.back() : router.push("/");
+    };
+    return { go };
+  },
+  template: `<a class="back-link" href="#" @click.prevent="go">← {{ label }}</a>`,
+};
+
 const StepPills = {
   props: ["active", "done"],
   template: `
@@ -105,7 +121,7 @@ const StepNiches = {
 
 /* ---------- Шаг 2: кому предложить ---------- */
 const StepPartners = {
-  components: { Loader, ErrBox, StepPills },
+  components: { Loader, ErrBox, StepPills, BackLink },
   props: ["from"],
   setup(props) {
     const partners = ref(null);
@@ -125,6 +141,7 @@ const StepPartners = {
   template: `
     <div class="shell">
       <div class="topbar"><a class="brand" href="#/">Партнёр <em>за 5 минут</em></a></div>
+      <div class="nav-row"><back-link to="/" label="Назад к нишам" /></div>
       <step-pills :active="1" />
       <h2 class="page-title">Кому предложить партнёрство</h2>
       <p class="lead">Эти ниши <strong>делят вашу аудиторию</strong> и не отбирают клиентов. Чем выше метка, тем сильнее связка.</p>
@@ -139,13 +156,12 @@ const StepPartners = {
           <span class="score-badge">связка {{ p.score }}/100</span>
         </a>
       </div>
-      <div class="btn-row"><a class="back-link" href="#/">← назад к нишам</a></div>
     </div>`,
 };
 
 /* ---------- Шаг 3: механика ---------- */
 const StepMechanics = {
-  components: { Loader, ErrBox, StepPills },
+  components: { Loader, ErrBox, StepPills, BackLink },
   props: ["from", "to"],
   setup(props) {
     const mechanics = ref(null);
@@ -165,6 +181,7 @@ const StepMechanics = {
   template: `
     <div class="shell">
       <div class="topbar"><a class="brand" href="#/">Партнёр <em>за 5 минут</em></a></div>
+      <div class="nav-row"><back-link :to="'/fit/' + from" label="Назад к партнёрам" /></div>
       <step-pills :active="2" />
       <h2 class="page-title">Как связка будет работать</h2>
       <p class="lead">Выберите механику — у каждой есть готовая схема и текст предложения.</p>
@@ -179,13 +196,12 @@ const StepMechanics = {
           <div class="offer">Оффер по умолчанию: {{ m.default_offer }}</div>
         </a>
       </div>
-      <div class="btn-row"><a class="back-link" :href="'#/fit/' + from">← назад к партнёрам</a></div>
     </div>`,
 };
 
 /* ---------- Шаг 4: адресат и оффер ---------- */
 const StepOffer = {
-  components: { Loader, ErrBox, StepPills },
+  components: { Loader, ErrBox, StepPills, BackLink },
   props: ["from", "to", "mech"],
   setup(props) {
     const address = ref("");
@@ -246,6 +262,7 @@ const StepOffer = {
   template: `
     <div class="shell">
       <div class="topbar"><a class="brand" href="#/">Партнёр <em>за 5 минут</em></a></div>
+      <div class="nav-row"><back-link :to="'/mech/' + from + '/' + to" label="Назад к механикам" /></div>
       <step-pills :active="3" />
       <h2 class="page-title">Кому адресовано предложение</h2>
       <p class="lead">Введите адрес вашего бизнеса — найдём <strong>реальные</strong> подходящие бизнесы рядом. Или пропустите и отправьте предложение «в нишу».</p>
@@ -295,14 +312,13 @@ const StepOffer = {
         <button class="btn" @click="submit" :disabled="sending">
           {{ sending ? "Собираем…" : "Собрать предложение →" }}
         </button>
-        <a class="back-link" :href="'#/mech/' + from + '/' + to">← назад к механикам</a>
       </div>
     </div>`,
 };
 
 /* ---------- Публичная страница предложения ---------- */
 const ProposalPage = {
-  components: { Loader, ErrBox },
+  components: { Loader, ErrBox, BackLink },
   props: ["id"],
   setup(props) {
     const card = ref(null);
@@ -330,13 +346,16 @@ const ProposalPage = {
   template: `
     <div class="shell">
       <div class="topbar"><a class="brand" href="#/">Партнёр <em>за 5 минут</em></a></div>
+      <div class="nav-row"><back-link /></div>
       <err-box :msg="error" />
       <loader v-if="!card && !error" />
       <template v-if="card">
         <div class="proposal-hero">
           <span class="kicker">Предложение о партнёрстве</span>
           <h1>{{ card.from_niche }} ↔ {{ card.to_niche }}</h1>
-          <p class="sub" v-if="card.to_business_name">Адресовано: {{ card.to_business_name }}</p>
+          <p class="sub" v-if="card.to_business_name">
+            Адресовано: {{ card.to_business_name }}<template v-if="card.to_business_address">, {{ card.to_business_address }}</template>
+          </p>
         </div>
         <div class="pitch-card">
           <div class="pair">

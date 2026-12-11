@@ -57,8 +57,9 @@ h2.page-title { font-size: 1.9rem; margin-bottom: 6px; }
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 18px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
-  text-decoration: none; color: inherit; display: block;
+  text-decoration: none; color: inherit; display: block; min-width: 0;
 }
+.card h3, .card .sub, .place .name, .proposal-hero h1 { overflow-wrap: break-word; }
 .card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--accent); }
 .card .emoji { font-size: 1.9rem; display: block; margin-bottom: 8px; }
 .card h3 { font-size: 1.05rem; margin-bottom: 4px; }
@@ -96,10 +97,12 @@ textarea { resize: vertical; min-height: 70px; }
 }
 .place:hover { border-color: var(--accent); }
 .place.sel { border-color: var(--accent); background: var(--sel); }
-.place .pin { font-size: 1.3rem; }
+.place > span { min-width: 0; overflow-wrap: break-word; }
+.place > span:nth-child(2) { flex: 1 1 auto; }
+.place .pin { font-size: 1.3rem; flex-shrink: 0; }
 .place .name { font-weight: 600; }
 .place .meta { font-size: 0.78rem; color: var(--ink-soft); }
-.place .dist { margin-left: auto; font-size: 0.8rem; font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+.place .dist { margin-left: auto; font-size: 0.8rem; font-weight: 700; color: var(--accent-text); white-space: nowrap; flex-shrink: 0; }
 .place.none { font-style: italic; color: var(--ink-soft); }
 
 /* ---------- Кнопки ---------- */
@@ -114,8 +117,14 @@ textarea { resize: vertical; min-height: 70px; }
 .btn.ghost { background: transparent; color: var(--accent-text); border: 1.5px solid var(--accent); padding: 10px 24px; font-size: 0.9rem; }
 .btn.ghost:hover { background: var(--accent-soft); }
 .btn-row { display: flex; gap: 12px; align-items: center; margin-top: 22px; flex-wrap: wrap; }
-.back-link { color: var(--ink-soft); text-decoration: none; font-size: 0.9rem; }
-.back-link:hover { color: var(--ink); }
+.nav-row { margin: -10px 0 20px; }
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--ink-soft); text-decoration: none; font-size: 0.92rem; font-weight: 600;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px 6px 12px;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.back-link:hover { color: var(--accent-text); border-color: var(--accent); background: var(--accent-soft); }
 
 /* ---------- Карточка предложения (виральная) ---------- */
 .proposal-hero { text-align: center; padding: 20px 0 30px; }
@@ -160,4 +169,10 @@ textarea { resize: vertical; min-height: 70px; }
   h2.page-title { font-size: 1.5rem; }
   .grid { grid-template-columns: 1fr 1fr; }
   .pitch-card { padding: 20px; }
+}
+
+@media (max-width: 420px) {
+  .shell { padding: 24px 14px 60px; }
+  .grid { grid-template-columns: 1fr; }
+  .proposal-hero h1 { font-size: 1.7rem; }
 }

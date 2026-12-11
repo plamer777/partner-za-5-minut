@@ -85,6 +85,8 @@ class Settings(BaseSettings):
     GEO_CACHE_TTL_DAYS: int = 30
     NEARBY_RADIUS_M: int = 700
     NEARBY_LIMIT: int = 10
+    # Nominatim reverse-lookup endpoint for POI addresses.
+    OSM_NOMINATIM_LOOKUP_URL: str = "https://nominatim.openstreetmap.org/lookup"
 
     @property
     def database_url(self) -> str:
