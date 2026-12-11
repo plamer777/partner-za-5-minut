@@ -1,0 +1,675 @@
+{
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "MechanicOut": {
+        "description": "Partnership mechanic with explanation and default offer.",
+        "properties": {
+          "default_offer": {
+            "title": "Default Offer",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "how_it_works": {
+            "title": "How It Works",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "description",
+          "how_it_works",
+          "default_offer"
+        ],
+        "title": "MechanicOut",
+        "type": "object"
+      },
+      "NearbyOut": {
+        "description": "Geocode result plus found partner businesses.",
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/NearbyPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "resolved_address": {
+            "title": "Resolved Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "resolved_address",
+          "places"
+        ],
+        "title": "NearbyOut",
+        "type": "object"
+      },
+      "NearbyPlace": {
+        "description": "A real business near the user's point.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "distance_m",
+          "address"
+        ],
+        "title": "NearbyPlace",
+        "type": "object"
+      },
+      "NicheOut": {
+        "description": "Business niche card for the wizard.",
+        "properties": {
+          "audience": {
+            "title": "Audience",
+            "type": "string"
+          },
+          "emoji": {
+            "title": "Emoji",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "emoji",
+          "audience"
+        ],
+        "title": "NicheOut",
+        "type": "object"
+      },
+      "PartnerOut": {
+        "description": "Partner niche with the synergy rationale.",
+        "properties": {
+          "emoji": {
+            "title": "Emoji",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "emoji",
+          "why",
+          "score"
+        ],
+        "title": "PartnerOut",
+        "type": "object"
+      },
+      "ProposalCreate": {
+        "description": "Wizard inputs for proposal generation.",
+        "properties": {
+          "author_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "from_slug": {
+            "title": "From Slug",
+            "type": "string"
+          },
+          "mechanic_slug": {
+            "title": "Mechanic Slug",
+            "type": "string"
+          },
+          "offer_text": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Offer Text",
+            "type": "string"
+          },
+          "to_business_address": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Business Address"
+          },
+          "to_business_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Business Name"
+          },
+          "to_slug": {
+            "title": "To Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_slug",
+          "to_slug",
+          "mechanic_slug"
+        ],
+        "title": "ProposalCreate",
+        "type": "object"
+      },
+      "ProposalOut": {
+        "description": "Public proposal card served at the share link.",
+        "properties": {
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_niche": {
+            "title": "From Niche",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mechanic_name": {
+            "title": "Mechanic Name",
+            "type": "string"
+          },
+          "offer_text": {
+            "title": "Offer Text",
+            "type": "string"
+          },
+          "pitch_text": {
+            "title": "Pitch Text",
+            "type": "string"
+          },
+          "share_path": {
+            "title": "Share Path",
+            "type": "string"
+          },
+          "to_business_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Business Address"
+          },
+          "to_business_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Business Name"
+          },
+          "to_niche": {
+            "title": "To Niche",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "share_path",
+          "from_niche",
+          "to_niche",
+          "mechanic_name",
+          "to_business_name",
+          "to_business_address",
+          "author_name",
+          "offer_text",
+          "pitch_text",
+          "views",
+          "created_at"
+        ],
+        "title": "ProposalOut",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Партнёр за 5 минут",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "description": "Liveness probe.\n\nReturns:\n    App status.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Api Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/v1/mechanics": {
+      "get": {
+        "description": "List mechanics recommended for a niche pair.\n\nArgs:\n    from_slug: Slug of the source niche.\n    to_slug: Slug of the partner niche.\n    service: Catalog use case.\n\nReturns:\n    Recommended mechanics of the pair.",
+        "operationId": "list_mechanics_api_v1_mechanics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from_slug",
+            "required": true,
+            "schema": {
+              "title": "From Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_slug",
+            "required": true,
+            "schema": {
+              "title": "To Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MechanicOut"
+                  },
+                  "title": "Response List Mechanics Api V1 Mechanics Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Mechanics",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/nearby": {
+      "get": {
+        "description": "Find real businesses of the partner niche near the address.\n\nArgs:\n    address: User's business address.\n    niche_slug: Partner niche slug.\n    service: Nearby use case.\n\nReturns:\n    Resolved address and found places.",
+        "operationId": "find_nearby_api_v1_nearby_get",
+        "parameters": [
+          {
+            "description": "Address of your business",
+            "in": "query",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "description": "Address of your business",
+              "minLength": 3,
+              "title": "Address",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Partner niche slug",
+            "in": "query",
+            "name": "niche_slug",
+            "required": true,
+            "schema": {
+              "description": "Partner niche slug",
+              "title": "Niche Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NearbyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Nearby",
+        "tags": [
+          "nearby"
+        ]
+      }
+    },
+    "/api/v1/niches": {
+      "get": {
+        "description": "List all niches for the wizard's first step.\n\nArgs:\n    service: Catalog use case.\n\nReturns:\n    List of niches.",
+        "operationId": "list_niches_api_v1_niches_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NicheOut"
+                  },
+                  "title": "Response List Niches Api V1 Niches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Niches",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/niches/{slug}/partners": {
+      "get": {
+        "description": "List partner niches for the given niche.\n\nArgs:\n    slug: Slug of the chosen niche.\n    service: Catalog use case.\n\nReturns:\n    Partner niches by descending fit score.",
+        "operationId": "list_partners_api_v1_niches__slug__partners_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerOut"
+                  },
+                  "title": "Response List Partners Api V1 Niches  Slug  Partners Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Partners",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/proposals": {
+      "post": {
+        "description": "Create a proposal and return its public card.\n\nArgs:\n    body: Wizard inputs.\n    service: Proposal use case.\n\nReturns:\n    Proposal card with the share link.",
+        "operationId": "create_proposal_api_v1_proposals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Proposal",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/api/v1/proposals/{proposal_id}": {
+      "get": {
+        "description": "Fetch a proposal card and count the view.\n\nArgs:\n    proposal_id: Public identifier.\n    service: Proposal use case.\n\nReturns:\n    Proposal card.",
+        "operationId": "get_proposal_api_v1_proposals__proposal_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Proposal",
+        "tags": [
+          "proposals"
+        ]
+      }
+    }
+  }
+}

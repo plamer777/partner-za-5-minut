@@ -4,9 +4,8 @@ import httpx
 from app.domain.exceptions import ExternalServiceError
 
 from tests.helpers.builders import geocode_result, osm_place
+from tests.helpers.data import CENTER_LAT, CENTER_LON
 from tests.helpers.doubles import FakeGeoClient
-
-CENTER_LAT, CENTER_LON = 55.7558, 37.6173
 
 
 async def test_unknown_niche_returns_404_and_never_calls_geo(

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-11T17:38:29.281090+00:00",
+  "commit": "a69d0f191d08e3a8760ce86e26787b0a133a41e7",
+  "config_hash": "9cb5a0905d93c26955559bf828d85aba2ebb4ef87876445c64dbd49ca1db207d",
+  "scopes": {
+    "constants/partner_finder": {
+      "tool": "constants",
+      "service": "partner_finder",
+      "policy_hash": "6a59fb661d8696e62d65c6f12b221fa1c93ae170475c8810730bd2eaa194ac71",
+      "findings": {}
+    },
+    "test_structure/partner_finder": {
+      "tool": "test_structure",
+      "service": "partner_finder",
+      "findings": {}
+    },
+    "ruff/partner_finder": {
+      "tool": "ruff",
+      "service": "partner_finder",
+      "findings": {}
+    },
+    "pylint/partner_finder": {
+      "tool": "pylint",
+      "service": "partner_finder",
+      "findings": {}
+    },
+    "import_linter/partner_finder": {
+      "tool": "import_linter",
+      "service": "partner_finder",
+      "findings": {}
+    },
+    "pyright/partner_finder": {
+      "tool": "pyright",
+      "service": "partner_finder",
+      "findings": {}
+    },
+    "complexipy/partner_finder": {
+      "tool": "complexipy",
+      "service": "partner_finder",
+      "findings": {}
+    },
+    "semgrep/repository": {
+      "tool": "semgrep",
+      "service": "repository",
+      "findings": {}
+    },
+    "migration_graph/database": {
+      "tool": "migration_graph",
+      "service": "database",
+      "findings": {}
+    },
+    "secrets/repository": {
+      "tool": "secrets",
+      "service": "repository",
+      "findings": {}
+    },
+    "deps/repository": {
+      "tool": "deps",
+      "service": "repository",
+      "findings": {}
+    },
+    "openapi/partner_finder": {
+      "tool": "openapi",
+      "service": "partner_finder",
+      "findings": {}
+    }
+  }
+}
