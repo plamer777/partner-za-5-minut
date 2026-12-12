@@ -19,6 +19,7 @@ from app.infrastructure.persistence.seeding import CatalogSeeder
 from app.infrastructure.storage.client import ObjectStorage
 from app.infrastructure.storage.minio_storage import MinioStorage
 from app.services.catalog_service import CatalogService
+from app.services.colocation_service import ColocationService
 from app.services.nearby_service import NearbyService
 from app.services.proposal_service import ProposalService
 from app.services.rendering.coupon import CouponRenderer
@@ -131,6 +132,23 @@ class Container:
             CatalogRepository(session),
             GeoCacheRepository(session),
             PoiRepository(session),
+        )
+
+    def colocation_service(self, session: AsyncSession) -> ColocationService:
+        """Build ColocationService for the session (nightly job entry).
+
+        Args:
+            session: Open session.
+
+        Returns:
+            Ready collection service over the geo provider chain.
+        """
+        return ColocationService(
+            config=self._settings,
+            catalog_repo=CatalogRepository(session),
+            colocation_repo=ColocationRepository(session),
+            poi_repo=PoiRepository(session),
+            geo_client=self.geo_client,
         )
 
     def catalog_seeder(self, session: AsyncSession) -> CatalogSeeder:

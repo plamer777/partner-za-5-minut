@@ -3,16 +3,7 @@
 import asyncio
 import logging
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel.ext.asyncio.session import AsyncSession
-
-from app.core.settings import settings
-from app.infrastructure.persistence.repositories import (
-    CatalogRepository,
-    ColocationRepository,
-    PoiRepository,
-)
-from app.services.colocation_service import ColocationService
+from app.core.container import Container
 from app.tasks.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -29,27 +20,22 @@ def refresh_colocations() -> dict:
 
 
 async def _run() -> dict:
-    """Execute the guarded refresh on a worker-owned session.
+    """Execute the guarded refresh on a worker-owned container.
+
+    The container wires the same geo chain the API uses: Geoapify
+    first when the key is set, OSM mirrors behind it.
 
     Returns:
         Task result dict for the backend/log.
     """
-    engine = create_async_engine(settings.database_url)
-    session_factory = async_sessionmaker(
-        engine, class_=AsyncSession, expire_on_commit=False
-    )
+    container = Container()
     try:
-        async with session_factory() as session:
-            service = ColocationService(
-                config=settings,
-                catalog_repo=CatalogRepository(session),
-                colocation_repo=ColocationRepository(session),
-                poi_repo=PoiRepository(session),
-            )
+        async with container.open_session() as session:
+            service = container.colocation_service(session)
             if not await service.is_stale():
                 return {"status": "skipped", "written": 0}
 
             written = await service.refresh()
             return {"status": "refreshed", "written": written}
     finally:
-        await engine.dispose()
+        await container.aclose()

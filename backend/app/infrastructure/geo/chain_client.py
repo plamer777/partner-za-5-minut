@@ -80,6 +80,23 @@ class GeoClientChain(GeoSearchClient):
             lambda c: c.find_places(lat, lon, tags, radius_m)
         )
 
+    async def fetch_pois(
+        self, bbox: tuple[float, float, float, float], tags: list[tuple[str, str]]
+    ) -> list[dict]:
+        """Download POIs in a bbox via the first reachable provider.
+
+        Args:
+            bbox: Area as (south, west, north, east).
+            tags: (key, value) OSM tag pairs of the niche.
+
+        Returns:
+            Normalised elements {lat, lon, osm_id, name, tags}.
+
+        Raises:
+            ExternalServiceError: Every provider failed.
+        """
+        return await self._call(lambda c: c.fetch_pois(bbox, tags))
+
     async def lookup_addresses(self, osm_ids: list[str]) -> dict[str, str]:
         """Resolve OSM-id addresses via the first provider supporting it.
 

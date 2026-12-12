@@ -5,8 +5,11 @@ exact Overpass queries the service emits, so tests cover the request
 shape and retry logic without the network.
 """
 
+import urllib.parse
+
 import httpx
 from app.core.settings import Settings
+from app.infrastructure.geo.osm_client import OsmClient
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
@@ -63,7 +66,7 @@ def colocation_service(
     Args:
         config: Test settings.
         session: Open async session.
-        client: Script-transported AsyncClient.
+        client: Script-transported AsyncClient (wrapped in OsmClient).
 
     Returns:
         Wired ColocationService.
@@ -73,7 +76,7 @@ def colocation_service(
         catalog_repo=CatalogRepository(session),
         colocation_repo=ColocationRepository(session),
         poi_repo=PoiRepository(session),
-        http_client=client,
+        geo_client=OsmClient(config, http_client=client),
     )
 
 
@@ -89,7 +92,7 @@ def poi_reply(request: httpx.Request) -> httpx.Response:
     Returns:
         Elements carrying lat/lon/tags, keyed by the query's signature.
     """
-    body = request.content.decode()
+    body = urllib.parse.unquote_plus(request.content.decode())
     if '"shop"="hairdresser"' in body and '"shop"="beauty"' in body:
         points, tag = SALON_POIS, "hairdresser"
     elif '"amenity"="cafe"' in body and '"restaurant"' not in body:

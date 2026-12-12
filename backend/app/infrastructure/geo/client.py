@@ -59,6 +59,27 @@ class GeoSearchClient(ABC):
         """
 
     @abstractmethod
+    async def fetch_pois(
+        self, bbox: tuple[float, float, float, float], tags: list[tuple[str, str]]
+    ) -> list[dict]:
+        """Download every POI matching the tags inside a bounding box.
+
+        Bulk retrieval for the nightly dataset refresh — unlike
+        find_places (point+radius, capped), this must page until the
+        box is exhausted.
+
+        Args:
+            bbox: Area as (south, west, north, east).
+            tags: (key, value) OSM tag pairs of the niche.
+
+        Returns:
+            Normalised elements {lat, lon, osm_id, name, tags}.
+
+        Raises:
+            ExternalServiceError: Provider unreachable or erroring.
+        """
+
+    @abstractmethod
     async def lookup_addresses(self, osm_ids: list[str]) -> dict[str, str]:
         """Resolve short addresses for OSM objects by id.
 

@@ -20,11 +20,14 @@ class FakeGeoClient(GeoSearchClient):
         self.suggest_error: Exception | None = None
         self.places_result: list[dict] = []
         self.places_error: Exception | None = None
+        self.fetch_pois_result: list[dict] = []
+        self.fetch_pois_error: Exception | None = None
         self.lookup_result: dict[str, str] = {}
         self.lookup_error: Exception | None = None
         self.geocode_calls: list[str] = []
         self.suggest_calls: list[str] = []
         self.places_calls: list[tuple[float, float, list[tuple[str, str]], int]] = []
+        self.fetch_pois_calls: list[tuple[tuple, list[tuple[str, str]]]] = []
         self.lookup_calls: list[list[str]] = []
         self.closed = False
 
@@ -88,6 +91,26 @@ class FakeGeoClient(GeoSearchClient):
         if self.places_error is not None:
             raise self.places_error
         return self.places_result
+
+    async def fetch_pois(
+        self, bbox: tuple[float, float, float, float], tags: list[tuple[str, str]]
+    ) -> list[dict]:
+        """Return scripted POI elements, recording the call.
+
+        Args:
+            bbox: Area as (south, west, north, east).
+            tags: OSM category tags.
+
+        Returns:
+            Scripted element list.
+
+        Raises:
+            Exception: Scripted error.
+        """
+        self.fetch_pois_calls.append((bbox, list(tags)))
+        if self.fetch_pois_error is not None:
+            raise self.fetch_pois_error
+        return self.fetch_pois_result
 
     async def lookup_addresses(self, osm_ids: list[str]) -> dict[str, str]:
         """Return scripted osm_id -> address mapping, recording the call.

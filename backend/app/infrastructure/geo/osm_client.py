@@ -134,12 +134,106 @@ class OsmClient(GeoSearchClient):
         # Overpass timeout stays below the HTTP timeout, otherwise httpx
         # kills the request while the mirror is still working on the query.
         query = f"[out:json][timeout:15];({selectors});out center tags 30;"
+        return await self._race_overpass(query, self._config.GEO_TIMEOUT_SECONDS)
 
+    async def fetch_pois(
+        self, bbox: tuple[float, float, float, float], tags: list[tuple[str, str]]
+    ) -> list[dict]:
+        """Download every POI matching the tags inside the bbox.
+
+        Args:
+            bbox: Area as (south, west, north, east).
+            tags: (key, value) OSM tag pairs of the niche.
+
+        Returns:
+            Normalised elements {lat, lon, osm_id, name, tags}.
+
+        Raises:
+            ExternalServiceError: Every Overpass mirror failed.
+        """
+        south, west, north, east = bbox
+        selectors = "".join(
+            f'nwr["{k}"="{v}"]({south},{west},{north},{east});'
+            for k, v in tags
+        )
+        query = f"[out:json][timeout:120];({selectors});out center tags;"
+        elements = await self._walk_overpass(query)
+        return [
+            {
+                "lat": point[0],
+                "lon": point[1],
+                "osm_id": str(e.get("type", "node"))[0].upper()
+                + str(e.get("id", "")),
+                "name": (e.get("tags") or {}).get("name"),
+                "tags": e.get("tags") or {},
+            }
+            for e in elements
+            if (point := self._point(e)) is not None
+        ]
+
+    @staticmethod
+    def _point(element: dict) -> tuple[float, float] | None:
+        """Extract a (lat, lon) coordinate from an Overpass element.
+
+        Args:
+            element: Parsed element (node or way/relation center).
+
+        Returns:
+            Coordinate or None when the element carries no geometry.
+        """
+        if "lat" in element and "lon" in element:
+            return (element["lat"], element["lon"])
+        center = element.get("center")
+        if center and "lat" in center and "lon" in center:
+            return (center["lat"], center["lon"])
+        return None
+
+    async def _walk_overpass(self, query: str) -> list[dict]:
+        """Try mirrors in order until one answers — bulk queries only.
+
+        City-bbox downloads return tens of MB; racing them across every
+        mirror multiplies both memory and volunteer bandwidth for no
+        benefit, so bulk work walks mirrors sequentially. Small live
+        queries keep racing — a dead mirror there costs user latency.
+
+        Args:
+            query: Overpass QL query text.
+
+        Returns:
+            Raw Overpass elements of the first working mirror.
+
+        Raises:
+            ExternalServiceError: Every mirror failed.
+        """
+        # The query's own timeout needs an HTTP timeout just as
+        # generous, otherwise httpx cancels a working mirror.
+        last_error: Exception | None = None
+        for url in self._config.OSM_OVERPASS_URLS.split(","):
+            try:
+                return await self._query_overpass(url.strip(), query, 150)
+            except ExternalServiceError as exc:
+                last_error = exc
+        raise ExternalServiceError("Overpass", last_error)
+
+    async def _race_overpass(self, query: str, http_timeout_s: float) -> list[dict]:
+        """Race the same query across all mirrors — first success wins.
+
+        Args:
+            query: Overpass QL query text.
+            http_timeout_s: Per-request timeout matching the query's own.
+
+        Returns:
+            Raw Overpass elements of the first answering mirror.
+
+        Raises:
+            ExternalServiceError: Every mirror failed.
+        """
         # Mirrors degrade independently — race them and take the first
         # success instead of waiting out every dead instance in order.
         urls = [u.strip() for u in self._config.OSM_OVERPASS_URLS.split(",")]
         tasks = [
-            asyncio.create_task(self._query_overpass(url, query)) for url in urls
+            asyncio.create_task(self._query_overpass(url, query, http_timeout_s))
+            for url in urls
         ]
         last_error: Exception | None = None
         try:
@@ -156,7 +250,9 @@ class OsmClient(GeoSearchClient):
             raise last_error
         raise ExternalServiceError("Overpass", last_error)
 
-    async def _query_overpass(self, base_url: str, query: str) -> list[dict]:
+    async def _query_overpass(
+        self, base_url: str, query: str, http_timeout_s: float
+    ) -> list[dict]:
         """POST the query to one mirror; the `error` body counts as failure.
 
         Overpass answers 200 with {"error": ...} on bans and rejections —
@@ -165,6 +261,7 @@ class OsmClient(GeoSearchClient):
         Args:
             base_url: Overpass interpreter endpoint.
             query: Overpass QL query text.
+            http_timeout_s: Per-request timeout (overrides the client's).
 
         Returns:
             Raw Overpass elements.
@@ -173,7 +270,9 @@ class OsmClient(GeoSearchClient):
             ExternalServiceError: HTTP/parse failure or an error payload.
         """
         try:
-            resp = await self._http.post(base_url, data={"data": query})
+            resp = await self._http.post(
+                base_url, data={"data": query}, timeout=http_timeout_s
+            )
             resp.raise_for_status()
             payload = resp.json()
         except (httpx.HTTPError, ValueError) as exc:

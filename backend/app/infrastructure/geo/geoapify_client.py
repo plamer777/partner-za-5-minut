@@ -129,6 +129,57 @@ class GeoapifyClient(GeoSearchClient):
 
         return [self._to_element(f) for f in payload.get("features", [])]
 
+    async def fetch_pois(
+        self, bbox: tuple[float, float, float, float], tags: list[tuple[str, str]]
+    ) -> list[dict]:
+        """Download every POI matching the tags inside the bbox.
+
+        Pages `filter=rect` at limit=500 until a short page returns —
+        the places API caps a single page there.
+
+        Args:
+            bbox: Area as (south, west, north, east).
+            tags: (key, value) OSM tag pairs of the niche.
+
+        Returns:
+            Normalised elements {lat, lon, osm_id, name, tags}.
+
+        Raises:
+            ExternalServiceError: No category mapping or the API failed.
+        """
+        categories = TAGSET_TO_GEOAPIFY.get(frozenset(tags), [])
+        if not categories:
+            raise ExternalServiceError(
+                "Geoapify", f"no category mapping for {tags}"
+            )
+
+        south, west, north, east = bbox
+        elements: list[dict] = []
+        offset = 0
+        while True:
+            params = {
+                "categories": ",".join(categories),
+                "filter": f"rect:{west},{south},{east},{north}",
+                "limit": 500,
+                "offset": offset,
+                "lang": "ru",
+                "apiKey": self._config.GEOAPIFY_API_KEY,
+            }
+            try:
+                resp = await self._http.get(
+                    f"{self._config.GEOAPIFY_BASE_URL}/v2/places",
+                    params=params,
+                )
+                resp.raise_for_status()
+                features = resp.json().get("features", [])
+            except (httpx.HTTPError, ValueError) as exc:
+                raise ExternalServiceError("Geoapify", exc) from exc
+
+            elements.extend(self._to_poi(f) for f in features)
+            if len(features) < 500:
+                return elements
+            offset += 500
+
     async def lookup_addresses(self, _osm_ids: list[str]) -> dict[str, str]:
         """Geoapify has no OSM-id lookup — the chain falls through.
 
@@ -185,12 +236,36 @@ class GeoapifyClient(GeoSearchClient):
         osm_type = str(raw.get("osm_type") or "node")
         osm_id = str(raw.get("osm_id") or props.get("place_id") or "")
         return {
-            "type": {"node": "node", "way": "way", "relation": "relation"}.get(
-                osm_type, "node"
-            ),
+            "type": {
+                "n": "node",
+                "w": "way",
+                "r": "relation",
+            }.get(osm_type, osm_type),
             "id": osm_id,
             "lat": props.get("lat"),
             "lon": props.get("lon"),
+            "tags": raw,
+        }
+
+    @staticmethod
+    def _to_poi(feature: dict) -> dict:
+        """Normalise a feature into the fetch_pois element shape.
+
+        Args:
+            feature: Geoapify places feature.
+
+        Returns:
+            {lat, lon, osm_id, name, tags} for POI-table storage.
+        """
+        props = feature.get("properties", {})
+        raw = (props.get("datasource") or {}).get("raw") or {}
+        osm_type = str(raw.get("osm_type") or "node")
+        osm_id = str(raw.get("osm_id") or props.get("place_id") or "")
+        return {
+            "lat": props.get("lat"),
+            "lon": props.get("lon"),
+            "osm_id": osm_type[0].upper() + osm_id,
+            "name": raw.get("name") or props.get("name"),
             "tags": raw,
         }
 

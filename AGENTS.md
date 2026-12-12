@@ -51,7 +51,9 @@ uv run quality-gate all                # полный прогон перед з
 - `backend/app/infrastructure/persistence` — `models/` (файл на сущность
   + `base.py`), `repositories/` (файл на репозиторий), `seeding.py` +
   `catalog.json` (база знаний: ниши, синергии, механики)
-- `backend/app/infrastructure/geo` — `GeoSearchClient` (ABC) + `OsmClient`
+- `backend/app/infrastructure/geo` — `GeoSearchClient` (ABC) +
+  `GeoapifyClient` (основной при заданном GEOAPIFY_API_KEY) + `OsmClient`
+  + `GeoClientChain` (ordered failover; собирается в Container)
 - `backend/app/infrastructure/storage` — `StorageClient` (ABC) +
   `MinioStorage` (S3: RustFS в compose); sync SDK → `asyncio.to_thread`
 - `backend/app/core/settings.py` — единый модуль настроек и констант

@@ -1,15 +1,14 @@
-"""Measured co-location of niche pairs via OpenStreetMap Overpass.
+"""Measured co-location of niche pairs via the geo provider chain.
 
 For each catalog pair (from → to) the service answers: "in what share of
 cases does a from-business have a to-business within RADIUS m?" — an
 objective proxy for shared foot traffic.
 
-Queries are deliberately cheap: heavy `around` counts over a whole-city
-bbox exhaust the public mirrors' rate limits in minutes. Instead the
-service downloads each niche's POI coordinates once per city
-(`out center`), stores them in `niche_pois` and lets Postgres count
-adjacency with an index-assisted bounding-box prefilter — nothing large
-is held in memory and raw points stay reusable for re-runs.
+The service downloads each niche's POIs once per city through the
+geo client (Geoapify first, OSM mirrors behind it), stores them in
+`niche_pois` and lets Postgres count adjacency with an index-assisted
+bounding-box prefilter — nothing large is held in memory and raw
+points stay reusable for re-runs.
 
 Collected per city by the scheduled Celery task; catalog scores fall
 back to curated values when no measurement exists.
@@ -19,10 +18,9 @@ import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
-import httpx
-
 from app.core.settings import NICHE_OSM_TAGS, Settings
 from app.domain.exceptions import ExternalServiceError
+from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
@@ -33,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 
 class ColocationService:
-    """Collects and serves measured niche-pair adjacency from OSM."""
+    """Collects and serves measured niche-pair adjacency from geo data."""
 
     def __init__(
         self,
@@ -42,22 +40,22 @@ class ColocationService:
         catalog_repo: CatalogRepository,
         colocation_repo: ColocationRepository,
         poi_repo: PoiRepository,
-        http_client: httpx.AsyncClient | None = None,
+        geo_client: GeoSearchClient,
     ) -> None:
-        """Wire repositories, settings and an optional injected client.
+        """Wire repositories, settings and the geo provider.
 
         Args:
-            config: App settings (cities, radius, retry policy, mirrors).
+            config: App settings (cities, radius, retry policy).
             catalog_repo: Source of synergy pairs to measure.
             colocation_repo: Storage of measurements.
             poi_repo: Storage and matching of raw POI coordinates.
-            http_client: Async HTTP client override (tests).
+            geo_client: Provider chain behind `fetch_pois`.
         """
         self._config = config
         self._catalog_repo = catalog_repo
         self._colocation_repo = colocation_repo
         self._poi_repo = poi_repo
-        self._http = http_client
+        self._geo_client = geo_client
 
     async def is_stale(self) -> bool:
         """Tell whether measurements are missing or past their TTL.
@@ -154,130 +152,33 @@ class ColocationService:
             await asyncio.sleep(self._config.COLOCATION_REQUEST_PAUSE_S)
 
     async def _fetch_pois(self, slug: str, bbox: tuple) -> list[dict]:
-        """Fetch all POIs of a niche inside the bbox — tags included.
+        """Fetch all POIs of a niche inside the bbox via the provider.
 
         Full elements (not bare coordinates) let the same download power
         the local nearby search: names, addresses and contacts live in
-        OSM tags, so no second provider call is needed at runtime.
+        the tags, so no second provider call is needed at runtime.
+        Retries sit at the service level: a provider outage mid-refresh
+        waits out the backoff and tries again.
 
         Args:
             slug: Niche slug (mapped via NICHE_OSM_TAGS).
             bbox: City bbox (s, w, n, e).
 
         Returns:
-            Element dicts {lat, lon, osm_id, name, tags}; ways/relations
-            resolve via `out center`.
-        """
-        query = (
-            f"[out:json][timeout:120];({self._tag_filter(slug, bbox)});"
-            "out center tags;"
-        )
-        elements = await self._overpass(query)
-        return [
-            {
-                "lat": point[0],
-                "lon": point[1],
-                "osm_id": str(e.get("type", "node"))[0].upper()
-                + str(e.get("id", "")),
-                "name": (e.get("tags") or {}).get("name"),
-                "tags": e.get("tags") or {},
-            }
-            for e in elements
-            if (point := self._point(e)) is not None
-        ]
-
-    @staticmethod
-    def _point(element: dict) -> tuple[float, float] | None:
-        """Extract a (lat, lon) coordinate from an Overpass element.
-
-        Args:
-            element: Parsed element (node or way/relation center).
-
-        Returns:
-            Coordinate or None when the element carries no geometry.
-        """
-        if "lat" in element and "lon" in element:
-            return (element["lat"], element["lon"])
-        center = element.get("center")
-        if center and "lat" in center and "lon" in center:
-            return (center["lat"], center["lon"])
-        return None
-
-    async def _overpass(self, query: str) -> list[dict]:
-        """Run an Overpass query across mirrors with retry/backoff.
-
-        Args:
-            query: Overpass QL source.
-
-        Returns:
-            Parsed `elements` list.
+            Element dicts {lat, lon, osm_id, name, tags}.
 
         Raises:
-            ExternalServiceError: All mirrors failed on all attempts.
+            ExternalServiceError: All provider attempts exhausted.
         """
-        urls = [u.strip() for u in self._config.OSM_OVERPASS_URLS.split(",")]
         attempts = self._config.COLOCATION_QUERY_ATTEMPTS
         last_error: Exception | None = None
-
         for attempt in range(attempts):
-            for url in urls:
-                try:
-                    return await self._query_mirror(url, query)
-                except (httpx.HTTPError, ValueError, KeyError) as exc:
-                    last_error = exc
-                    continue
-            if attempt < attempts - 1:
-                await asyncio.sleep(self._config.COLOCATION_RETRY_PAUSE_S)
-
-        raise ExternalServiceError("overpass", last_error)
-
-    async def _query_mirror(self, url: str, query: str) -> list[dict]:
-        """POST the query to one mirror.
-
-        Args:
-            url: Mirror endpoint.
-            query: Overpass QL source.
-
-        Returns:
-            Parsed `elements` list.
-        """
-        if self._http is not None:
-            response = await self._http.post(
-                url,
-                content=f"data={query}",
-                headers={
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "User-Agent": self._config.OSM_USER_AGENT,
-                },
-            )
-        else:
-            async with httpx.AsyncClient(
-                timeout=self._config.GEO_TIMEOUT_SECONDS * 6
-            ) as client:
-                response = await client.post(
-                    url,
-                    content=f"data={query}",
-                    headers={
-                        "Content-Type": "application/x-www-form-urlencoded",
-                        "User-Agent": self._config.OSM_USER_AGENT,
-                    },
+            try:
+                return await self._geo_client.fetch_pois(
+                    bbox, NICHE_OSM_TAGS[slug]
                 )
-
-        response.raise_for_status()
-        return response.json()["elements"]
-
-    @staticmethod
-    def _tag_filter(slug: str, bbox: tuple) -> str:
-        """Render OSM tag selectors for a niche inside a bbox.
-
-        Args:
-            slug: Niche slug (mapped via NICHE_OSM_TAGS).
-            bbox: City bbox (s, w, n, e).
-
-        Returns:
-            Overpass selector union string.
-        """
-        box = f"({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]})"
-        return "".join(
-            f'nwr["{k}"="{v}"]{box};' for k, v in NICHE_OSM_TAGS[slug]
-        )
+            except ExternalServiceError as exc:
+                last_error = exc
+                if attempt < attempts - 1:
+                    await asyncio.sleep(self._config.COLOCATION_RETRY_PAUSE_S)
+        raise ExternalServiceError("GeoChain", last_error)
