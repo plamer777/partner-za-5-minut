@@ -78,23 +78,35 @@ def colocation_service(
 
 
 def poi_reply(request: httpx.Request) -> httpx.Response:
-    """Answer `out center` queries with scripted coordinates.
+    """Answer `out center tags` queries with scripted coordinates.
+
+    Elements carry a name and category tag — the stored set must stay
+    usable for the local nearby search, not only for measurements.
 
     Args:
         request: Captured request holding the Overpass query.
 
     Returns:
-        Elements carrying lat/lon, keyed by the query's tag signature.
+        Elements carrying lat/lon/tags, keyed by the query's signature.
     """
     body = request.content.decode()
     if '"shop"="hairdresser"' in body and '"shop"="beauty"' in body:
-        points = SALON_POIS
+        points, tag = SALON_POIS, "hairdresser"
     elif '"amenity"="cafe"' in body and '"restaurant"' not in body:
-        points = COFFEE_POIS
+        points, tag = COFFEE_POIS, "cafe"
     else:
-        points = []
+        points, tag = [], None
 
-    elements = [{"type": "node", "lat": lat, "lon": lon} for lat, lon in points]
+    elements = [
+        {
+            "type": "node",
+            "id": idx,
+            "lat": lat,
+            "lon": lon,
+            "tags": {"name": f"Poi {idx}", ("shop" if tag == "hairdresser" else "amenity"): tag},
+        }
+        for idx, (lat, lon) in enumerate(points)
+    ]
     return httpx.Response(200, json={"elements": elements})
 
 

@@ -1,5 +1,7 @@
 """Repository over the downloaded OSM POI coordinates."""
 
+import math
+
 from sqlalchemy import delete, func, text
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -20,14 +22,14 @@ class PoiRepository:
         self._session = session
 
     async def replace_pois(
-        self, city: str, niche_slug: str, points: list[tuple[float, float]]
+        self, city: str, niche_slug: str, elements: list[dict]
     ) -> int:
         """Swap the stored POI set of a niche+city for a fresh download.
 
         Args:
             city: City the points were fetched for.
             niche_slug: Niche the points belong to.
-            points: (lat, lon) coordinates.
+            elements: POI dicts {lat, lon, osm_id, name, tags}.
 
         Returns:
             Count of stored points.
@@ -39,29 +41,80 @@ class PoiRepository:
         )
         self._session.add_all(
             NichePoi(
-                niche_slug=niche_slug, city=city, lat=lat, lon=lon,
+                niche_slug=niche_slug,
+                city=city,
+                lat=e["lat"],
+                lon=e["lon"],
+                osm_id=e.get("osm_id"),
+                name=e.get("name"),
+                tags=e.get("tags"),
                 fetched_at=utcnow(),
             )
-            for lat, lon in points
+            for e in elements
         )
         await self._session.commit()
-        return len(points)
+        return len(elements)
 
-    async def count_pois(self, niche_slug: str, city: str) -> int:
+    async def find_pois_near(
+        self,
+        niche_slug: str,
+        city: str,
+        lat: float,
+        lon: float,
+        radius_m: float,
+    ) -> list[NichePoi]:
+        """Named POIs of a niche inside the radius's bounding box.
+
+        The index-assisted bbox prefilter narrows candidates in SQL;
+        the caller decides exact distances (haversine in the service).
+
+        Args:
+            niche_slug: Niche slug.
+            city: City key the POIs were fetched for.
+            lat: Centre latitude.
+            lon: Centre longitude.
+            radius_m: Search radius in metres.
+
+        Returns:
+            Named rows inside the radius bounding box.
+        """
+        dlat = radius_m * LAT_DEGREES_PER_M
+        dlon = radius_m / (111_320 * max(math.cos(math.radians(lat)), 0.01))
+        result = await self._session.exec(
+            select(NichePoi).where(
+                NichePoi.niche_slug == niche_slug,
+                NichePoi.city == city,
+                NichePoi.name.is_not(None),  # type: ignore[union-attr]
+                NichePoi.lat.between(lat - dlat, lat + dlat),
+                NichePoi.lon.between(lon - dlon, lon + dlon),
+            )
+        )
+        return list(result.all())
+
+    async def count_pois(
+        self, niche_slug: str, city: str, named_only: bool = False
+    ) -> int:
         """Count stored POIs of a niche in a city.
 
         Args:
             niche_slug: Niche slug.
             city: City key.
+            named_only: Count only rows carrying a name — separates
+                fully-featured downloads from legacy bare coordinates.
 
         Returns:
             Row count.
         """
-        result = await self._session.exec(
+        statement = (
             select(func.count())
             .select_from(NichePoi)
             .where(NichePoi.niche_slug == niche_slug, NichePoi.city == city)
         )
+        if named_only:
+            statement = statement.where(
+                NichePoi.name.is_not(None)  # type: ignore[union-attr]
+            )
+        result = await self._session.exec(statement)
         return result.one()
 
     async def count_adjacent(

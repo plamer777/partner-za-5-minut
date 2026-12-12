@@ -2,6 +2,9 @@
 
 import httpx
 from app.domain.exceptions import ExternalServiceError
+from app.infrastructure.persistence.repositories import PoiRepository
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from tests.helpers.builders import geocode_result, osm_place
 from tests.helpers.data import CENTER_LAT, CENTER_LON
@@ -241,6 +244,119 @@ async def test_places_carry_open_contacts_from_osm_tags(
     assert talkative["email"] == "hi@coffee.example"
     assert talkative["telegram"] == "@coffee"
     assert by_name["Тихая кофейня"]["phone"] is None
+
+
+async def test_covered_city_answers_from_local_poi_table(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+    test_engine: AsyncEngine,
+) -> None:
+    """Inside a covered city the nightly POI table answers — no Overpass."""
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
+    async with session_factory() as session:
+        await PoiRepository(session).replace_pois(
+            "moscow",
+            "coffee",
+            [
+                {
+                    "lat": CENTER_LAT + 0.001,
+                    "lon": CENTER_LON + 0.001,
+                    "osm_id": "N1",
+                    "name": "Локальная кофейня",
+                    "tags": {
+                        "amenity": "cafe",
+                        "name": "Локальная кофейня",
+                        "addr:street": "Тверская",
+                        "addr:housenumber": "5",
+                        "contact:phone": "+7 495 000-00-01",
+                    },
+                },
+                # Unnamed row stays measurement material, not a result.
+                {"lat": CENTER_LAT, "lon": CENTER_LON, "osm_id": "N2"},
+                # ~3 km north — outside the 700 m radius.
+                {
+                    "lat": CENTER_LAT + 0.03,
+                    "lon": CENTER_LON,
+                    "osm_id": "N3",
+                    "name": "Далёкая кофейня",
+                    "tags": {"amenity": "cafe", "name": "Далёкая кофейня"},
+                },
+            ],
+        )
+
+    response = await http_client.get(
+        "/api/v1/nearby",
+        params={
+            "lat": CENTER_LAT,
+            "lon": CENTER_LON,
+            "display": "Москва, Тверская, 1",
+            "niche_slug": "coffee",
+        },
+    )
+
+    assert response.status_code == 200
+    places = response.json()["places"]
+    assert [p["name"] for p in places] == ["Локальная кофейня"]
+    assert places[0]["address"] == "Тверская, 5"
+    assert places[0]["phone"] == "+7 495 000-00-01"
+    assert len(fake_geo.places_calls) == 0
+    assert len(fake_geo.lookup_calls) == 0
+
+
+async def test_legacy_bare_coordinate_rows_fall_back_to_overpass(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+    test_engine: AsyncEngine,
+) -> None:
+    """Old coordinate-only rows are not answers — Overpass still runs."""
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
+    async with session_factory() as session:
+        await PoiRepository(session).replace_pois(
+            "moscow",
+            "coffee",
+            [{"lat": CENTER_LAT + 0.001, "lon": CENTER_LON + 0.001}],
+        )
+    fake_geo.places_result = [
+        osm_place("Кофейня из сети", CENTER_LAT, CENTER_LON, amenity="cafe")
+    ]
+
+    response = await http_client.get(
+        "/api/v1/nearby",
+        params={
+            "lat": CENTER_LAT,
+            "lon": CENTER_LON,
+            "display": "Москва, Тверская, 1",
+            "niche_slug": "coffee",
+        },
+    )
+
+    assert response.status_code == 200
+    assert [p["name"] for p in response.json()["places"]] == ["Кофейня из сети"]
+    assert len(fake_geo.places_calls) == 1
+
+
+async def test_uncovered_point_uses_overpass(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+) -> None:
+    """Outside every covered city the live provider path still runs."""
+    fake_geo.places_result = [
+        osm_place("Уфимская кофейня", 54.740, 55.970, amenity="cafe")
+    ]
+
+    response = await http_client.get(
+        "/api/v1/nearby",
+        params={
+            "lat": 54.7388,
+            "lon": 55.9721,
+            "display": "Уфа, Ленина, 1",
+            "niche_slug": "coffee",
+        },
+    )
+
+    assert response.status_code == 200
+    assert [p["name"] for p in response.json()["places"]] == ["Уфимская кофейня"]
+    assert len(fake_geo.places_calls) == 1
 
 
 async def test_repeated_request_hits_cache_without_geo_calls(

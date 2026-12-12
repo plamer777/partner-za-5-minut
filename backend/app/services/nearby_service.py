@@ -5,9 +5,11 @@ import math
 from app.core.settings import NICHE_OSM_TAGS, OSM_CONTACT_TAGS, Settings
 from app.domain.exceptions import ExternalServiceError, NotFoundError
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.persistence.models import NichePoi
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     GeoCacheRepository,
+    PoiRepository,
 )
 from app.schemas.nearby import (
     AddressSuggestion,
@@ -29,6 +31,7 @@ class NearbyService:
         geo_client: GeoSearchClient,
         catalog_repo: CatalogRepository,
         geo_cache_repo: GeoCacheRepository,
+        poi_repo: PoiRepository,
     ) -> None:
         """Wire settings, geo client and persistence.
 
@@ -37,11 +40,14 @@ class NearbyService:
             geo_client: External geo provider client.
             catalog_repo: Niche catalog repository.
             geo_cache_repo: Cache of external API responses.
+            poi_repo: Locally stored POIs (nightly download) — the
+                fast path inside covered cities.
         """
         self._config = config
         self._geo_client = geo_client
         self._catalog_repo = catalog_repo
         self._geo_cache_repo = geo_cache_repo
+        self._poi_repo = poi_repo
 
     async def suggest_addresses(self, query: str) -> SuggestOut:
         """Autocomplete address candidates for the wizard input.
@@ -114,13 +120,106 @@ class NearbyService:
             NotFoundError: Unknown niche.
         """
         tags = await self._niche_tags(niche_slug)
-        elements = await self._overpass_cached(lat, lon, tags, niche_slug)
-        places = self._to_places(elements, lat, lon, tags)
-        places = await self._enrich_addresses(places)
+
+        local = await self._local_places(lat, lon, niche_slug, tags)
+        if local is not None:
+            places = local
+        else:
+            elements = await self._overpass_cached(lat, lon, tags, niche_slug)
+            places = self._to_places(elements, lat, lon, tags)
+            places = await self._enrich_addresses(places)
         return NearbyOut(
             query=query or display,
             resolved_address=display,
             places=[place for _, place in places][: self._config.NEARBY_LIMIT],
+        )
+
+    async def _local_places(
+        self,
+        lat: float,
+        lon: float,
+        niche_slug: str,
+        tags: list[tuple[str, str]],
+    ) -> list[tuple[str, NearbyPlace]] | None:
+        """Answer from the nightly POI table when the point is covered.
+
+        Cities the collection job downloads (COLOCATION_CITIES) hold full
+        OSM elements — names, addresses, contacts — so the nearby search
+        becomes a SQL query with no external dependency. Outside covered
+        bboxes, while a niche's set is still empty (job hasn't run), or
+        while it holds only legacy bare-coordinate rows, the caller falls
+        back to the live Overpass path.
+
+        Args:
+            lat: Centre latitude.
+            lon: Centre longitude.
+            niche_slug: Partner niche slug.
+            tags: Category tags for the place label.
+
+        Returns:
+            (osm_id, NearbyPlace) pairs sorted by distance, or None when
+            the point is not covered and Overpass should answer.
+        """
+        city = next(
+            (
+                key
+                for key, (s, w, n, e) in self._config.COLOCATION_CITIES.items()
+                if s <= lat <= n and w <= lon <= e
+            ),
+            None,
+        )
+        if (
+            city is None
+            or await self._poi_repo.count_pois(
+                niche_slug, city, named_only=True
+            )
+            == 0
+        ):
+            return None
+
+        rows = await self._poi_repo.find_pois_near(
+            niche_slug, city, lat, lon, self._config.NEARBY_RADIUS_M
+        )
+        places = [
+            (row.osm_id, place)
+            for row in rows
+            if row.osm_id
+            and (
+                place := self._row_to_place(row, lat, lon, tags)
+            )
+            is not None
+            and place.distance_m <= self._config.NEARBY_RADIUS_M
+        ]
+        places.sort(key=lambda pair: pair[1].distance_m)
+        return places
+
+    def _row_to_place(
+        self, row: NichePoi, lat: float, lon: float, tags: list[tuple[str, str]]
+    ) -> NearbyPlace | None:
+        """Map a stored POI row to a place card.
+
+        Args:
+            row: NichePoi carrying name and OSM tags.
+            lat: Centre latitude.
+            lon: Centre longitude.
+            tags: Category tags for the place label.
+
+        Returns:
+            NearbyPlace, or None when the row's tags match no category
+            (shouldn't happen — the download used the same tag set).
+        """
+        el_tags = row.tags or {}
+        category = next(
+            (f"{k}={v}" for k, v in tags if el_tags.get(k) == v), None
+        )
+        if category is None:
+            return None
+        return NearbyPlace(
+            name=row.name or "",
+            category=category,
+            distance_m=self._haversine_m(lat, lon, row.lat, row.lon),
+            address=self._format_address(el_tags),
+            **self._extract_contacts(el_tags),
         )
 
     async def _niche_tags(self, niche_slug: str) -> list[tuple[str, str]]:

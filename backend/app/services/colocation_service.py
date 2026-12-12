@@ -148,29 +148,42 @@ class ColocationService:
             bbox: City bbox (s, w, n, e).
         """
         for slug in sorted(slugs):
-            points = await self._fetch_pois(slug, bbox)
-            stored = await self._poi_repo.replace_pois(city, slug, points)
+            elements = await self._fetch_pois(slug, bbox)
+            stored = await self._poi_repo.replace_pois(city, slug, elements)
             logger.info("poi %s %s: %s points", slug, city, stored)
             await asyncio.sleep(self._config.COLOCATION_REQUEST_PAUSE_S)
 
-    async def _fetch_pois(
-        self, slug: str, bbox: tuple
-    ) -> list[tuple[float, float]]:
-        """Fetch coordinates of all POIs of a niche inside the bbox.
+    async def _fetch_pois(self, slug: str, bbox: tuple) -> list[dict]:
+        """Fetch all POIs of a niche inside the bbox — tags included.
+
+        Full elements (not bare coordinates) let the same download power
+        the local nearby search: names, addresses and contacts live in
+        OSM tags, so no second provider call is needed at runtime.
 
         Args:
             slug: Niche slug (mapped via NICHE_OSM_TAGS).
             bbox: City bbox (s, w, n, e).
 
         Returns:
-            (lat, lon) list; ways/relations resolve via `out center`.
+            Element dicts {lat, lon, osm_id, name, tags}; ways/relations
+            resolve via `out center`.
         """
         query = (
-            f"[out:json][timeout:120];({self._tag_filter(slug, bbox)});out center;"
+            f"[out:json][timeout:120];({self._tag_filter(slug, bbox)});"
+            "out center tags;"
         )
         elements = await self._overpass(query)
         return [
-            point for e in elements if (point := self._point(e)) is not None
+            {
+                "lat": point[0],
+                "lon": point[1],
+                "osm_id": str(e.get("type", "node"))[0].upper()
+                + str(e.get("id", "")),
+                "name": (e.get("tags") or {}).get("name"),
+                "tags": e.get("tags") or {},
+            }
+            for e in elements
+            if (point := self._point(e)) is not None
         ]
 
     @staticmethod

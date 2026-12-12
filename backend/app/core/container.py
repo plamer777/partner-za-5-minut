@@ -10,6 +10,7 @@ from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
     GeoCacheRepository,
+    PoiRepository,
     ProposalRepository,
 )
 from app.infrastructure.persistence.seeding import CatalogSeeder
@@ -109,6 +110,7 @@ class Container:
             self.geo_client,
             CatalogRepository(session),
             GeoCacheRepository(session),
+            PoiRepository(session),
         )
 
     def catalog_seeder(self, session: AsyncSession) -> CatalogSeeder:

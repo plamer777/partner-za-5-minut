@@ -34,12 +34,21 @@ async def test_refresh_stores_measured_pairs(test_engine, migrated_test_settings
         # the only cafe has a salon nearby → 100%.
         salon_rows = await ColocationRepository(session).list_by_from("salon")
         coffee_rows = await ColocationRepository(session).list_by_from("coffee")
-        poi_count = await PoiRepository(session).count_pois("salon", "msk")
+        poi_repo = PoiRepository(session)
+        poi_count = await poi_repo.count_pois("salon", "msk")
+        # Downloaded rows must stay usable for the local nearby search:
+        # names and tags persist alongside the coordinates.
+        named = await poi_repo.find_pois_near(
+            "coffee", "msk", 55.701, 37.601, 500
+        )
 
     assert written > 0
     assert [(r.to_slug, r.pct) for r in salon_rows] == [("coffee", 25)]
     assert [(r.to_slug, r.pct) for r in coffee_rows] == [("salon", 100)]
     assert poi_count == 4
+    assert [row.name for row in named] == ["Poi 0"]
+    assert named[0].tags["amenity"] == "cafe"
+    assert named[0].osm_id == "N0"
 
 
 async def test_refresh_failure_writes_nothing(test_engine, migrated_test_settings):
@@ -89,10 +98,13 @@ async def test_count_adjacent_respects_radius(test_engine):
     async with session_factory() as session:
         repo = PoiRepository(session)
         await repo.replace_pois(
-            "msk", "salon", [(55.70, 37.60), (55.80, 37.55)]
+            "msk", "salon",
+            [{"lat": 55.70, "lon": 37.60}, {"lat": 55.80, "lon": 37.55}],
         )
         # ~128 m from the first salon, ~5.5 km from the second.
-        await repo.replace_pois("msk", "coffee", [(55.701, 37.601)])
+        await repo.replace_pois(
+            "msk", "coffee", [{"lat": 55.701, "lon": 37.601}]
+        )
 
         assert await repo.count_adjacent("salon", "coffee", "msk", 300) == 1
         assert await repo.count_adjacent("salon", "coffee", "msk", 100) == 0
