@@ -63,10 +63,12 @@ class OsmClient(GeoSearchClient):
             return None
 
         hit = results[0]
+        if not hit.get("lat") or not hit.get("lon"):
+            raise ExternalServiceError("Nominatim", "malformed geocode hit")
         return {
             "lat": float(hit["lat"]),
             "lon": float(hit["lon"]),
-            "display": hit["display_name"],
+            "display": hit.get("display_name", ""),
         }
 
     async def suggest(self, query: str, limit: int) -> list[dict]:
@@ -102,9 +104,10 @@ class OsmClient(GeoSearchClient):
             {
                 "lat": float(hit["lat"]),
                 "lon": float(hit["lon"]),
-                "display": hit["display_name"],
+                "display": hit.get("display_name", ""),
             }
             for hit in results
+            if hit.get("lat") and hit.get("lon")
         ]
 
     async def find_places(
@@ -133,7 +136,10 @@ class OsmClient(GeoSearchClient):
         )
         # Overpass timeout stays below the HTTP timeout, otherwise httpx
         # kills the request while the mirror is still working on the query.
-        query = f"[out:json][timeout:15];({selectors});out center tags 30;"
+        query = (
+            f"[out:json][timeout:{self._config.OVERPASS_LIVE_TIMEOUT_S}];"
+            f"({selectors});out center tags 30;"
+        )
         return await self._race_overpass(query, self._config.GEO_TIMEOUT_SECONDS)
 
     async def fetch_pois(
@@ -156,7 +162,10 @@ class OsmClient(GeoSearchClient):
             f'nwr["{k}"="{v}"]({south},{west},{north},{east});'
             for k, v in tags
         )
-        query = f"[out:json][timeout:120];({selectors});out center tags;"
+        query = (
+            f"[out:json][timeout:{self._config.OVERPASS_BULK_TIMEOUT_S}];"
+            f"({selectors});out center tags;"
+        )
         elements = await self._walk_overpass(query)
         return [
             {
@@ -210,7 +219,11 @@ class OsmClient(GeoSearchClient):
         last_error: Exception | None = None
         for url in self._config.OSM_OVERPASS_URLS.split(","):
             try:
-                return await self._query_overpass(url.strip(), query, 150)
+                return await self._query_overpass(
+                    url.strip(),
+                    query,
+                    self._config.OVERPASS_BULK_HTTP_TIMEOUT_S,
+                )
             except ExternalServiceError as exc:
                 last_error = exc
         raise ExternalServiceError("Overpass", last_error)
@@ -314,6 +327,8 @@ class OsmClient(GeoSearchClient):
 
         addresses: dict[str, str] = {}
         for hit in results:
+            if not hit.get("osm_type") or hit.get("osm_id") is None:
+                continue
             key = hit["osm_type"][0].upper() + str(hit["osm_id"])
             address = self._format_nominatim_address(hit.get("address") or {})
             if address:

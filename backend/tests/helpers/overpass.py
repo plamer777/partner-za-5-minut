@@ -113,6 +113,18 @@ def poi_reply(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"elements": elements})
 
 
+def empty_reply(_request: httpx.Request) -> httpx.Response:
+    """Reply with a successful but empty element set.
+
+    Args:
+        _request: Captured request, ignored by this double.
+
+    Returns:
+        An empty Overpass payload for every query.
+    """
+    return httpx.Response(200, json={"elements": []})
+
+
 def unavailable_reply(_request: httpx.Request) -> httpx.Response:
     """Reply 503 as a rate-limited mirror would.
 

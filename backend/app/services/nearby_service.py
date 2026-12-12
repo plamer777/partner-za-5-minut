@@ -1,6 +1,7 @@
 """Use case: real partner businesses near the user's address."""
 
 import math
+from datetime import UTC, datetime, timedelta
 
 from app.core.settings import NICHE_OSM_TAGS, OSM_CONTACT_TAGS, Settings
 from app.domain.exceptions import ExternalServiceError, NotFoundError
@@ -175,6 +176,18 @@ class NearbyService:
             )
             == 0
         ):
+            return None
+
+        # niche_pois has no expiry of its own — when the refresh job
+        # stalls, silently serving aged data forever is worse than
+        # paying a provider call; past the stale window fall through.
+        freshest = await self._poi_repo.freshest_fetched_at(niche_slug, city)
+        if freshest is None:
+            return None
+        if freshest.tzinfo is None:
+            freshest = freshest.replace(tzinfo=UTC)
+        age = datetime.now(UTC) - freshest
+        if age > timedelta(hours=self._config.POI_LOCAL_TTL_HOURS):
             return None
 
         rows = await self._poi_repo.find_pois_near(

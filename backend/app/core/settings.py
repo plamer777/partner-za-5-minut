@@ -45,15 +45,17 @@ NICHE_OSM_TAGS: dict[str, list[tuple[str, str]]] = {
 }
 
 # Partner niche slug -> Geoapify Places API categories.
-# Approximations: no dedicated hairdresser/yoga/photographer categories
-# exist — service.beauty and sport.fitness cover them.
+# Approximations: no dedicated hairdresser/spa categories exist —
+# service.beauty covers them. Niches ABSENT here have no honest
+# category at all: repair (craft=builder), photo (craft=photographer)
+# and yoga (sport=yoga) lose most of their tag set in translation —
+# the client raises "no category mapping" and the chain falls through
+# to Overpass, whose tag coverage is complete.
 NICHE_GEOAPIFY_CATEGORIES: dict[str, list[str]] = {
     "coffee": ["catering.cafe"],
     "cafe": ["catering.restaurant", "catering.cafe"],
     "flowers": ["commercial.florist"],
-    "photo": ["commercial.hobby.photo"],
     "fitness": ["sport.fitness"],
-    "yoga": ["sport.fitness"],
     "salon": ["service.beauty"],
     "barbershop": ["service.beauty"],
     "spa": ["service.beauty.spa", "leisure.spa"],
@@ -64,7 +66,6 @@ NICHE_GEOAPIFY_CATEGORIES: dict[str, list[str]] = {
     "pet": ["pet.shop", "pet.veterinary"],
     "auto": ["service.vehicle.car_wash", "service.vehicle.repair.car"],
     "furniture": ["commercial.furniture_and_interior"],
-    "repair": ["commercial.houseware_and_hardware"],
 }
 
 # Niche OSM tag set -> Geoapify categories, keyed by the whole tag set:
@@ -75,6 +76,12 @@ TAGSET_TO_GEOAPIFY: dict[frozenset, list[str]] = {
     for slug, osm_tags in NICHE_OSM_TAGS.items()
     if slug in NICHE_GEOAPIFY_CATEGORIES
 }
+
+# Geoapify bulk paging: pages are capped at 500 features server-side,
+# and dense categories silently truncate at a page boundary — a cell
+# that stops exactly on 500 is subdivided, deepest 4 splits.
+GEOAPIFY_CELL_MAX_PAGES = 20
+GEOAPIFY_SUBDIVIDE_DEPTH = 4
 
 # Degrees of latitude per metre — constant everywhere on Earth;
 # used by the POI adjacency bounding-box prefilter.
@@ -134,6 +141,12 @@ class Settings(BaseSettings):
     )
     OSM_USER_AGENT: str = "partner-za-5-minut/1.0"
     GEO_TIMEOUT_SECONDS: float = 20.0
+    # Overpass-side query timeouts: live searches are small; city-bbox
+    # downloads grind for minutes — the HTTP timeout must be even more
+    # generous than the query's, or httpx cancels a working mirror.
+    OVERPASS_LIVE_TIMEOUT_S: int = 15
+    OVERPASS_BULK_TIMEOUT_S: int = 120
+    OVERPASS_BULK_HTTP_TIMEOUT_S: int = 150
     GEO_CACHE_TTL_DAYS: int = 30
     NEARBY_RADIUS_M: int = 700
     NEARBY_LIMIT: int = 10
@@ -158,6 +171,11 @@ class Settings(BaseSettings):
     COLOCATION_REQUEST_PAUSE_S: float = 2.0
     COLOCATION_QUERY_ATTEMPTS: int = 4
     COLOCATION_RETRY_PAUSE_S: float = 15.0
+    # Local nearby-search fallback gate: POI sets older than this stop
+    # answering locally (provider path takes over). Wider than the job's
+    # stale window so a couple of failed nightly runs don't flip users
+    # back to rate-limited mirrors.
+    POI_LOCAL_TTL_HOURS: int = 72
 
     # Celery broker (co-location collection job).
     REDIS_URL: str = "redis://localhost:6379/0"

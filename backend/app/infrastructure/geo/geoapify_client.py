@@ -8,7 +8,12 @@ addresses and contacts identically regardless of provider.
 
 import httpx
 
-from app.core.settings import TAGSET_TO_GEOAPIFY, Settings
+from app.core.settings import (
+    GEOAPIFY_CELL_MAX_PAGES,
+    GEOAPIFY_SUBDIVIDE_DEPTH,
+    TAGSET_TO_GEOAPIFY,
+    Settings,
+)
 from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.geo.client import GeoSearchClient
 
@@ -48,11 +53,16 @@ class GeoapifyClient(GeoSearchClient):
         )
         if not results:
             return None
-        hit = results[0]["properties"]
+
+        hit = results[0].get("properties") or {}
+        if hit.get("lat") is None or hit.get("lon") is None:
+            raise ExternalServiceError(
+                "Geoapify", "geocode hit without geometry"
+            )
         return {
             "lat": hit["lat"],
             "lon": hit["lon"],
-            "display": hit["formatted"],
+            "display": hit.get("formatted", ""),
         }
 
     async def suggest(self, query: str, limit: int) -> list[dict]:
@@ -73,11 +83,13 @@ class GeoapifyClient(GeoSearchClient):
         )
         return [
             {
-                "lat": hit["properties"]["lat"],
-                "lon": hit["properties"]["lon"],
-                "display": hit["properties"]["formatted"],
+                "lat": props["lat"],
+                "lon": props["lon"],
+                "display": props.get("formatted", ""),
             }
             for hit in results
+            if (props := hit.get("properties") or {}).get("lat") is not None
+            and props.get("lon") is not None
         ]
 
     async def find_places(
@@ -134,8 +146,10 @@ class GeoapifyClient(GeoSearchClient):
     ) -> list[dict]:
         """Download every POI matching the tags inside the bbox.
 
-        Pages `filter=rect` at limit=500 until a short page returns —
-        the places API caps a single page there.
+        The Places API caps a page at 500 and — per its docs — paging is
+        not exhaustive retrieval: dense categories silently truncate at
+        a page boundary. A truncated-looking result subdivides the bbox
+        into quadrants recursively until each cell pages dry.
 
         Args:
             bbox: Area as (south, west, north, east).
@@ -153,15 +167,39 @@ class GeoapifyClient(GeoSearchClient):
                 "Geoapify", f"no category mapping for {tags}"
             )
 
+        seen: set[str] = set()
+        return await self._fetch_rect(bbox, categories, seen, depth=0)
+
+    async def _fetch_rect(
+        self,
+        bbox: tuple[float, float, float, float],
+        categories: list[str],
+        seen: set[str],
+        depth: int,
+    ) -> list[dict]:
+        """Page one rect; subdivide into quadrants when it truncates.
+
+        Args:
+            bbox: Cell bounds (south, west, north, east).
+            categories: Geoapify category ids.
+            seen: osm_ids already collected (dedupe across cells).
+            depth: Subdivision depth, capped to bound requests.
+
+        Returns:
+            POI elements found inside the cell.
+
+        Raises:
+            ExternalServiceError: The places endpoint failed.
+        """
         south, west, north, east = bbox
         elements: list[dict] = []
-        offset = 0
-        while True:
+        total_features = 0
+        for page in range(GEOAPIFY_CELL_MAX_PAGES):
             params = {
                 "categories": ",".join(categories),
                 "filter": f"rect:{west},{south},{east},{north}",
                 "limit": 500,
-                "offset": offset,
+                "offset": page * 500,
                 "lang": "ru",
                 "apiKey": self._config.GEOAPIFY_API_KEY,
             }
@@ -175,10 +213,33 @@ class GeoapifyClient(GeoSearchClient):
             except (httpx.HTTPError, ValueError) as exc:
                 raise ExternalServiceError("Geoapify", exc) from exc
 
-            elements.extend(self._to_poi(f) for f in features)
+            total_features += len(features)
+            for feature in features:
+                poi = self._to_poi(feature)
+                if poi is not None and poi["osm_id"] not in seen:
+                    seen.add(poi["osm_id"])
+                    elements.append(poi)
             if len(features) < 500:
-                return elements
-            offset += 500
+                break
+
+        # A page-boundary stop smells like the silent cap — subdivide.
+        if (
+            total_features
+            and total_features % 500 == 0
+            and depth < GEOAPIFY_SUBDIVIDE_DEPTH
+        ):
+            lat_mid, lon_mid = (south + north) / 2, (west + east) / 2
+            cells = [
+                (south, west, lat_mid, lon_mid),
+                (south, lon_mid, lat_mid, east),
+                (lat_mid, west, north, lon_mid),
+                (lat_mid, lon_mid, north, east),
+            ]
+            for cell in cells:
+                elements.extend(
+                    await self._fetch_rect(cell, categories, seen, depth + 1)
+                )
+        return elements
 
     async def lookup_addresses(self, _osm_ids: list[str]) -> dict[str, str]:
         """Geoapify has no OSM-id lookup — the chain falls through.
@@ -232,7 +293,7 @@ class GeoapifyClient(GeoSearchClient):
             {type, id, lat, lon, tags} — tags hold the raw OSM set.
         """
         props = feature.get("properties", {})
-        raw = (props.get("datasource") or {}).get("raw") or {}
+        raw = GeoapifyClient._tags_of(feature)
         osm_type = str(raw.get("osm_type") or "node")
         osm_id = str(raw.get("osm_id") or props.get("place_id") or "")
         return {
@@ -248,26 +309,67 @@ class GeoapifyClient(GeoSearchClient):
         }
 
     @staticmethod
-    def _to_poi(feature: dict) -> dict:
+    def _to_poi(feature: dict) -> dict | None:
         """Normalise a feature into the fetch_pois element shape.
+
+        Geoapify delivers lat/lon in properties and the OSM identity in
+        datasource.raw; `name` occasionally arrives numeric, and
+        address fields come flattened (street/housenumber), so the
+        raw set is normalised into addr:* — downstream code reads one
+        OSM shape regardless of provider.
 
         Args:
             feature: Geoapify places feature.
 
         Returns:
-            {lat, lon, osm_id, name, tags} for POI-table storage.
+            {lat, lon, osm_id, name, tags} for POI-table storage,
+            or None when the feature carries no geometry.
         """
         props = feature.get("properties", {})
-        raw = (props.get("datasource") or {}).get("raw") or {}
-        osm_type = str(raw.get("osm_type") or "node")
+        lat, lon = props.get("lat"), props.get("lon")
+        if lat is None or lon is None:
+            return None
+
+        raw = GeoapifyClient._tags_of(feature)
+        osm_type = str(raw.get("osm_type") or "n")
         osm_id = str(raw.get("osm_id") or props.get("place_id") or "")
+        name = raw.get("name") or props.get("name")
         return {
-            "lat": props.get("lat"),
-            "lon": props.get("lon"),
+            "lat": float(lat),
+            "lon": float(lon),
             "osm_id": osm_type[0].upper() + osm_id,
-            "name": raw.get("name") or props.get("name"),
+            "name": str(name) if name is not None else None,
             "tags": raw,
         }
+
+    @staticmethod
+    def _tags_of(feature: dict) -> dict:
+        """Raw tag set of the feature with addr:* keys normalised.
+
+        Geoapify flattens addresses into street/housenumber/city instead
+        of the OSM addr:* form — map the aliases so local POI rows and
+        Overpass elements read identically downstream.
+
+        Args:
+            feature: Geoapify places feature.
+
+        Returns:
+            Tag dict (OSM-shaped) safe for niche/address/contact reads.
+        """
+        props = feature.get("properties", {})
+        raw = dict((props.get("datasource") or {}).get("raw") or {})
+        aliases = {
+            "street": "addr:street",
+            "housenumber": "addr:housenumber",
+            "city": "addr:city",
+            "postcode": "addr:postcode",
+        }
+        for flat, canonical in aliases.items():
+            if raw.get(flat) is not None and canonical not in raw:
+                raw[canonical] = str(raw[flat])
+        if raw.get("name") is not None:
+            raw["name"] = str(raw["name"])
+        return raw
 
     async def aclose(self) -> None:
         """Release the HTTP connection pool."""

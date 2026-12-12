@@ -147,9 +147,46 @@ class ColocationService:
         """
         for slug in sorted(slugs):
             elements = await self._fetch_pois(slug, bbox)
-            stored = await self._poi_repo.replace_pois(city, slug, elements)
-            logger.info("poi %s %s: %s points", slug, city, stored)
+            if not elements:
+                # Every provider answered empty — keep the previous set:
+                # a transient outage must not wipe a working download.
+                logger.warning(
+                    "poi %s %s: providers returned empty, keeping stale",
+                    slug, city,
+                )
+                continue
+
+            matching = [
+                e for e in elements if self._matches_niche(e, slug)
+            ]
+            stored = await self._poi_repo.replace_pois(city, slug, matching)
+            logger.info(
+                "poi %s %s: %s points (%s fetched)",
+                slug, city, stored, len(elements),
+            )
             await asyncio.sleep(self._config.COLOCATION_REQUEST_PAUSE_S)
+
+    @staticmethod
+    def _matches_niche(element: dict, slug: str) -> bool:
+        """Check a fetched element actually belongs to the niche.
+
+        Provider categories are broader than niche tag sets (Geoapify's
+        service.beauty covers tattoo parlours, not only hairdressers) —
+        rows outside the tag set would inflate adjacency denominators
+        and the local-search gate while never being displayed.
+
+        Args:
+            element: Fetched element carrying `tags`.
+            slug: Niche slug (mapped via NICHE_OSM_TAGS).
+
+        Returns:
+            True when at least one niche tag matches the element.
+        """
+        el_tags = element.get("tags") or {}
+        return any(
+            el_tags.get(key) == value
+            for key, value in NICHE_OSM_TAGS[slug]
+        )
 
     async def _fetch_pois(self, slug: str, bbox: tuple) -> list[dict]:
         """Fetch all POIs of a niche inside the bbox via the provider.

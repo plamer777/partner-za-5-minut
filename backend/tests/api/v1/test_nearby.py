@@ -3,6 +3,7 @@
 import httpx
 from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.persistence.repositories import PoiRepository
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -332,6 +333,57 @@ async def test_legacy_bare_coordinate_rows_fall_back_to_overpass(
 
     assert response.status_code == 200
     assert [p["name"] for p in response.json()["places"]] == ["Кофейня из сети"]
+    assert len(fake_geo.places_calls) == 1
+
+
+async def test_stale_poi_set_falls_back_to_provider(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+    test_engine: AsyncEngine,
+) -> None:
+    """POI rows past the local TTL stop answering — providers run.
+
+    niche_pois has no per-row expiry; when the refresh job stalls the
+    local path must not silently serve aged data forever.
+    """
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
+    async with session_factory() as session:
+        await PoiRepository(session).replace_pois(
+            "moscow",
+            "coffee",
+            [
+                {
+                    "lat": CENTER_LAT + 0.001,
+                    "lon": CENTER_LON + 0.001,
+                    "osm_id": "N1",
+                    "name": "Устаревшая кофейня",
+                    "tags": {"amenity": "cafe", "name": "Устаревшая кофейня"},
+                }
+            ],
+        )
+        # Push the set past POI_LOCAL_TTL_HOURS (72 h).
+        await session.exec(
+            text(
+                "UPDATE niche_pois SET fetched_at = fetched_at - interval '4 days'"
+            )
+        )
+        await session.commit()
+    fake_geo.places_result = [
+        osm_place("Свежая кофейня", CENTER_LAT, CENTER_LON, amenity="cafe")
+    ]
+
+    response = await http_client.get(
+        "/api/v1/nearby",
+        params={
+            "lat": CENTER_LAT,
+            "lon": CENTER_LON,
+            "display": "Москва, Тверская, 1",
+            "niche_slug": "coffee",
+        },
+    )
+
+    assert response.status_code == 200
+    assert [p["name"] for p in response.json()["places"]] == ["Свежая кофейня"]
     assert len(fake_geo.places_calls) == 1
 
 

@@ -3,14 +3,18 @@
 import pytest
 from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.persistence.repositories import (
+    CatalogRepository,
     ColocationRepository,
     PoiRepository,
 )
+from app.services.colocation_service import ColocationService
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from tests.helpers.doubles import FakeGeoClient
 from tests.helpers.overpass import (
     colocation_service,
+    empty_reply,
     fast_colocation_settings,
     poi_reply,
     scripted_client,
@@ -108,3 +112,92 @@ async def test_count_adjacent_respects_radius(test_engine):
 
         assert await repo.count_adjacent("salon", "coffee", "msk", 300) == 1
         assert await repo.count_adjacent("salon", "coffee", "msk", 100) == 0
+
+
+async def test_empty_download_keeps_previous_pois(
+    test_engine, migrated_test_settings
+):
+    """A provider-wide empty result must not wipe the stored set.
+
+    A transient outage returning honest empties would otherwise erase
+    every niche's table — the refresh keeps the previous rows instead.
+    """
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
+    async with session_factory() as session:
+        poi_repo = PoiRepository(session)
+        await poi_repo.replace_pois(
+            "msk",
+            "salon",
+            [{"lat": 55.70, "lon": 37.60, "osm_id": "N1", "name": "Old"}],
+        )
+        service = colocation_service(
+            fast_colocation_settings(migrated_test_settings),
+            session,
+            scripted_client(empty_reply),
+        )
+
+        assert await service.refresh() == 0
+        assert await poi_repo.count_pois("salon", "msk") == 1
+
+
+async def test_download_drops_elements_outside_niche_tags(
+    test_engine, migrated_test_settings
+):
+    """Provider categories overshoot niche tag sets — filter on ingest.
+
+    Geoapify's service.beauty includes tattoo parlours: storing them
+    under the barbershop slug would inflate adjacency denominators and
+    the local-search gate while never being displayed.
+    """
+    fake_geo = FakeGeoClient()
+    fake_geo.fetch_pois_result = [
+        {
+            "lat": 55.70,
+            "lon": 37.60,
+            "osm_id": "N1",
+            "name": "Стрижка",
+            "tags": {"shop": "hairdresser", "name": "Стрижка"},
+        },
+        {
+            "lat": 55.71,
+            "lon": 37.61,
+            "osm_id": "N2",
+            "name": "Тату",
+            "tags": {"shop": "tattoo", "name": "Тату"},
+        },
+    ]
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
+    async with session_factory() as session:
+        service = ColocationService(
+            config=fast_colocation_settings(migrated_test_settings),
+            catalog_repo=CatalogRepository(session),
+            colocation_repo=ColocationRepository(session),
+            poi_repo=PoiRepository(session),
+            geo_client=fake_geo,
+        )
+        await service.refresh()
+
+        rows = await PoiRepository(session).find_pois_near(
+            "salon", "msk", 55.70, 37.60, 5_000
+        )
+
+    assert [row.osm_id for row in rows] == ["N1"]
+
+
+async def test_replace_pois_dedupes_repeated_osm_ids(test_engine):
+    """The same object twice in a download must not double-count."""
+    session_factory = async_sessionmaker(test_engine, class_=AsyncSession)
+    async with session_factory() as session:
+        repo = PoiRepository(session)
+        element = {
+            "lat": 55.70,
+            "lon": 37.60,
+            "osm_id": "N42",
+            "name": "Дубль",
+        }
+        stored = await repo.replace_pois(
+            "msk", "salon", [element, dict(element), {**element, "osm_id": "N43"}]
+        )
+
+        assert stored == 2
+        assert await repo.count_pois("salon", "msk") == 2

@@ -1,6 +1,7 @@
 """Repository over the downloaded OSM POI coordinates."""
 
 import math
+from datetime import datetime
 
 from sqlalchemy import delete, func, text
 from sqlmodel import select
@@ -39,21 +40,32 @@ class PoiRepository:
                 NichePoi.niche_slug == niche_slug, NichePoi.city == city
             )
         )
-        self._session.add_all(
-            NichePoi(
-                niche_slug=niche_slug,
-                city=city,
-                lat=e["lat"],
-                lon=e["lon"],
-                osm_id=e.get("osm_id"),
-                name=e.get("name"),
-                tags=e.get("tags"),
-                fetched_at=utcnow(),
+
+        seen: set[str] = set()
+        rows = []
+        for element in elements:
+            # Paged/bbox downloads can hand the same object twice —
+            # a duplicated osm_id would double-count adjacency too.
+            osm_id = element.get("osm_id")
+            if osm_id is not None:
+                if osm_id in seen:
+                    continue
+                seen.add(osm_id)
+            rows.append(
+                NichePoi(
+                    niche_slug=niche_slug,
+                    city=city,
+                    lat=element["lat"],
+                    lon=element["lon"],
+                    osm_id=osm_id,
+                    name=element.get("name"),
+                    tags=element.get("tags"),
+                    fetched_at=utcnow(),
+                )
             )
-            for e in elements
-        )
+        self._session.add_all(rows)
         await self._session.commit()
-        return len(elements)
+        return len(rows)
 
     async def find_pois_near(
         self,
@@ -115,6 +127,25 @@ class PoiRepository:
                 NichePoi.name.is_not(None)  # type: ignore[union-attr]
             )
         result = await self._session.exec(statement)
+        return result.one()
+
+    async def freshest_fetched_at(
+        self, niche_slug: str, city: str
+    ) -> datetime | None:
+        """Newest fetched_at of the niche+city set — its data age.
+
+        Args:
+            niche_slug: Niche slug.
+            city: City key.
+
+        Returns:
+            Max fetched_at, or None on an empty set.
+        """
+        result = await self._session.exec(
+            select(func.max(NichePoi.fetched_at)).where(
+                NichePoi.niche_slug == niche_slug, NichePoi.city == city
+            )
+        )
         return result.one()
 
     async def count_adjacent(
