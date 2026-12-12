@@ -57,14 +57,8 @@ const FRAMES = [
   { id: "ticket", name: "Купонная" },
   { id: "minimal", name: "Минимум" },
 ];
-/* Готовые формулировки оффера — клик подставляет текст, цифры правятся. */
-const OFFER_PRESETS = [
-  "скидка 10% на любую услугу",
-  "сертификат 300₽ к чеку",
-  "комплимент к заказу",
-  "скидка 15% на первый визит",
-  "вторая услуга за полцены",
-];
+/* Варианты оффера приходят от выбранной механики (offer_examples из
+   каталога) — пилюли не могут противоречить механике. */
 
 /* Выборы мастера между шагами: слаги для навигации пилюлей,
    объекты — чтобы не дёргать API повторно. */
@@ -497,11 +491,19 @@ const StepOffer = {
       }
     };
 
+    /* Пресеты оффера — из данных выбранной механики; без записей в
+       каталоге остаётся только default_offer. */
+    const offerPresets = computed(() => {
+      const m = wizard.mechanic;
+      if (m && m.offer_examples && m.offer_examples.length) return m.offer_examples;
+      return m && m.default_offer ? [m.default_offer] : [];
+    });
+
     return {
       draft, suggestions, searching, searchFailed,
-      logoPreview, error, sending,
+      logoPreview, error, sending, offerPresets,
       pickAddress, submit, categoryLabel, onLogo, placeContacts, resetPitch,
-      THEMES, FONTS, FRAMES, OFFER_PRESETS,
+      THEMES, FONTS, FRAMES,
     };
   },
   template: `
@@ -561,8 +563,8 @@ const StepOffer = {
 
       <div class="form-block">
         <label>Что вы предлагаете (оффер)</label>
-        <div class="pill-row" style="margin-bottom:10px">
-          <button v-for="p in OFFER_PRESETS" :key="p" type="button"
+        <div class="pill-row" style="margin-bottom:10px" v-if="offerPresets.length">
+          <button v-for="p in offerPresets" :key="p" type="button"
                   class="opt-pill" :class="{ sel: draft.offer === p }"
                   @click="draft.offer = p">{{ p }}</button>
         </div>

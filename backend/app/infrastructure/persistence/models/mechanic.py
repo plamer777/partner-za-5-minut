@@ -1,3 +1,5 @@
+from sqlalchemy import Column
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 
@@ -12,6 +14,10 @@ class Mechanic(SQLModel, table=True):
     description: str
     how_it_works: str = ""
     default_offer: str = ""
+    # Offer wording variants shown as one-tap presets in the wizard.
+    offer_examples: list[str] = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=False)
+    )
 
 
 class FitMechanic(SQLModel, table=True):

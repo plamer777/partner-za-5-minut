@@ -1,22 +1,107 @@
 {
   "niches": [
-    {"slug": "salon", "name": "Салон красоты", "emoji": "💇", "audience": "женщины 25–55, регулярный уход за собой"},
-    {"slug": "barbershop", "name": "Барбершоп", "emoji": "💈", "audience": "мужчины 20–45, стиль и сервис"},
-    {"slug": "coffee", "name": "Кофейня", "emoji": "☕", "audience": "жители и работники района, ежедневные визиты"},
-    {"slug": "cafe", "name": "Кафе / ресторан", "emoji": "🍽", "audience": "пары, семьи, компании друзей"},
-    {"slug": "fitness", "name": "Фитнес-студия", "emoji": "🏋", "audience": "активные 20–45, следят за собой"},
-    {"slug": "yoga", "name": "Йога / пилатес", "emoji": "🧘", "audience": "женщины 25–45, ЗОЖ и баланс"},
-    {"slug": "spa", "name": "СПА / массаж", "emoji": "🛁", "audience": "женщины 25–55, расслабление и подарки"},
-    {"slug": "cosmetology", "name": "Косметология", "emoji": "💆", "audience": "женщины 30–55, процедуры курсами"},
-    {"slug": "dental", "name": "Стоматология", "emoji": "🦷", "audience": "семьи и взрослые, высокий чек"},
-    {"slug": "kids", "name": "Детский центр", "emoji": "🧸", "audience": "родители детей 3–12 лет"},
-    {"slug": "photo", "name": "Фотостудия", "emoji": "📸", "audience": "семьи, невесты, контент-съёмки"},
-    {"slug": "flowers", "name": "Цветочный магазин", "emoji": "💐", "audience": "подарки, события, комплименты"},
-    {"slug": "clothes", "name": "Магазин одежды", "emoji": "👗", "audience": "шопинг-аудитория района"},
-    {"slug": "pet", "name": "Зоосалон / груминг", "emoji": "🐾", "audience": "владельцы питомцев"},
-    {"slug": "auto", "name": "Автодетейлинг / мойка", "emoji": "🚗", "audience": "автовладельцы, ценящие сервис"},
-    {"slug": "furniture", "name": "Мебельная студия", "emoji": "🛋", "audience": "новосёлы и обновление дома"},
-    {"slug": "repair", "name": "Дизайн / ремонт", "emoji": "🏠", "audience": "новосёлы, проекты с высоким чеком"}
+    {
+      "slug": "salon",
+      "name": "Салон красоты",
+      "emoji": "💇",
+      "audience": "женщины 25–55, регулярный уход за собой"
+    },
+    {
+      "slug": "barbershop",
+      "name": "Барбершоп",
+      "emoji": "💈",
+      "audience": "мужчины 20–45, стиль и сервис"
+    },
+    {
+      "slug": "coffee",
+      "name": "Кофейня",
+      "emoji": "☕",
+      "audience": "жители и работники района, ежедневные визиты"
+    },
+    {
+      "slug": "cafe",
+      "name": "Кафе / ресторан",
+      "emoji": "🍽",
+      "audience": "пары, семьи, компании друзей"
+    },
+    {
+      "slug": "fitness",
+      "name": "Фитнес-студия",
+      "emoji": "🏋",
+      "audience": "активные 20–45, следят за собой"
+    },
+    {
+      "slug": "yoga",
+      "name": "Йога / пилатес",
+      "emoji": "🧘",
+      "audience": "женщины 25–45, ЗОЖ и баланс"
+    },
+    {
+      "slug": "spa",
+      "name": "СПА / массаж",
+      "emoji": "🛁",
+      "audience": "женщины 25–55, расслабление и подарки"
+    },
+    {
+      "slug": "cosmetology",
+      "name": "Косметология",
+      "emoji": "💆",
+      "audience": "женщины 30–55, процедуры курсами"
+    },
+    {
+      "slug": "dental",
+      "name": "Стоматология",
+      "emoji": "🦷",
+      "audience": "семьи и взрослые, высокий чек"
+    },
+    {
+      "slug": "kids",
+      "name": "Детский центр",
+      "emoji": "🧸",
+      "audience": "родители детей 3–12 лет"
+    },
+    {
+      "slug": "photo",
+      "name": "Фотостудия",
+      "emoji": "📸",
+      "audience": "семьи, невесты, контент-съёмки"
+    },
+    {
+      "slug": "flowers",
+      "name": "Цветочный магазин",
+      "emoji": "💐",
+      "audience": "подарки, события, комплименты"
+    },
+    {
+      "slug": "clothes",
+      "name": "Магазин одежды",
+      "emoji": "👗",
+      "audience": "шопинг-аудитория района"
+    },
+    {
+      "slug": "pet",
+      "name": "Зоосалон / груминг",
+      "emoji": "🐾",
+      "audience": "владельцы питомцев"
+    },
+    {
+      "slug": "auto",
+      "name": "Автодетейлинг / мойка",
+      "emoji": "🚗",
+      "audience": "автовладельцы, ценящие сервис"
+    },
+    {
+      "slug": "furniture",
+      "name": "Мебельная студия",
+      "emoji": "🛋",
+      "audience": "новосёлы и обновление дома"
+    },
+    {
+      "slug": "repair",
+      "name": "Дизайн / ремонт",
+      "emoji": "🏠",
+      "audience": "новосёлы, проекты с высоким чеком"
+    }
   ],
   "mechanics": [
     {
@@ -25,7 +110,13 @@
       "description": "Клиенту партнёра вместе с чеком вручают ваш бонус — сертификат или мини-услугу. Вашим клиентам — бонус партнёра.",
       "how_it_works": "Печатаете партию сертификатов, партнёр вручает их на кассе. Клиент приходит по сертификату — источник виден сразу. Вы делаете то же с оффером партнёра.",
       "default_offer": "сертификат 300–500 ₽",
-      "pitch_template": "Здравствуйте! Я {author}, у меня {from_niche} рядом с вами. Предлагаю взаимный обмен: я дарю вашим клиентам {offer} вместе с чеком, вы — моим клиентам ваш бонус. Оба бизнеса получают новых гостей без рекламного бюджета. Удобно созвониться на 10 минут?"
+      "pitch_template": "Здравствуйте! Я {author}, у меня {from_niche} рядом с вами. Предлагаю взаимный обмен: я дарю вашим клиентам {offer} вместе с чеком, вы — моим клиентам ваш бонус. Оба бизнеса получают новых гостей без рекламного бюджета. Удобно созвониться на 10 минут?",
+      "offer_examples": [
+        "сертификат 300–500 ₽",
+        "мини-подарок к любому чеку",
+        "комплимент к заказу",
+        "пробник продукта к покупке"
+      ]
     },
     {
       "slug": "cross-coupons",
@@ -33,7 +124,12 @@
       "description": "На кассе друг у друга лежат визитки со скидкой — клиенты переходят по рекомендации.",
       "how_it_works": "Печатаете партию купонов с уникальным промокодом партнёра и кладёте у себя на кассе. Партнёр делает то же. Считаете выданные и принесённые купоны.",
       "default_offer": "скидка 10–15% по купону партнёра",
-      "pitch_template": "Здравствуйте! Я {author}, {from_niche} неподалёку. Идея на 10 минут: кладём друг у друга на кассе купоны со скидкой — {offer}. Ваши гости приходят ко мне, мои — к вам. Покажу макет купона, если интересно?"
+      "pitch_template": "Здравствуйте! Я {author}, {from_niche} неподалёку. Идея на 10 минут: кладём друг у друга на кассе купоны со скидкой — {offer}. Ваши гости приходят ко мне, мои — к вам. Покажу макет купона, если интересно?",
+      "offer_examples": [
+        "скидка 10–15% по купону партнёра",
+        "купон на бесплатный десерт или услугу",
+        "скидка на следующий визит по купону"
+      ]
     },
     {
       "slug": "ref-bonus",
@@ -41,7 +137,12 @@
       "description": "Клиент приходит по промокоду партнёра и получает бонус — партнёр видит свой вклад.",
       "how_it_works": "Даёте партнёру персональный промокод. Его клиенты получают бонус у вас, а партнёр — обратный бонус или процент за каждого приведённого.",
       "default_offer": "скидка 10% по промокоду партнёра",
-      "pitch_template": "Здравствуйте! Я {author}, {from_niche} по соседству. Предлагаю персональный промокод для ваших клиентов — {offer}. Вы получаете благодарных клиентов и обратный бонус, я — новых гостей. Обсудим?"
+      "pitch_template": "Здравствуйте! Я {author}, {from_niche} по соседству. Предлагаю персональный промокод для ваших клиентов — {offer}. Вы получаете благодарных клиентов и обратный бонус, я — новых гостей. Обсудим?",
+      "offer_examples": [
+        "скидка 10% по промокоду партнёра",
+        "бонус 300 ₽ клиенту, пришедшему от партнёра",
+        "накопительный бонус за каждого клиента партнёра"
+      ]
     },
     {
       "slug": "joint-event",
@@ -49,7 +150,12 @@
       "description": "Общий мини-ивент для клиентов обоих бизнесов: дегустация, мастер-класс, день открытых дверей.",
       "how_it_works": "Выбираете формат и дату, делите расходы и оргвопросы пополам. Каждый приглашает свою базу — гости знакомятся с обоими бизнесами.",
       "default_offer": "совместный вечер для клиентов, затраты 50/50",
-      "pitch_template": "Здравствуйте! Я {author}, {from_niche} рядом с вами. А если провести совместный вечер для наших клиентов? {offer}. Делим расходы пополам, клиентов — у каждого свои. Когда удобно обсудить?"
+      "pitch_template": "Здравствуйте! Я {author}, {from_niche} рядом с вами. А если провести совместный вечер для наших клиентов? {offer}. Делим расходы пополам, клиентов — у каждого свои. Когда удобно обсудить?",
+      "offer_examples": [
+        "совместный вечер для клиентов, затраты 50/50",
+        "мастер-класс для клиентов партнёра",
+        "дегустация или открытый урок для общей аудитории"
+      ]
     },
     {
       "slug": "gift-cert",
@@ -57,7 +163,12 @@
       "description": "Продаёте подарочные сертификаты друг друга прямо у себя на кассе.",
       "how_it_works": "Кладёте сертификаты партнёра на кассу — клиенты покупают их как подарок. Партнёр продаёт ваши. Комиссия мотивирует персонал предлагать.",
       "default_offer": "комиссия 10% с каждого проданного сертификата",
-      "pitch_template": "Здравствуйте! Я {author}, у меня {from_niche}. Предлагаю продавать подарочные сертификаты друг друга на кассах — {offer}. Это допродажи без вложений для нас обоих. Рассказать детали?"
+      "pitch_template": "Здравствуйте! Я {author}, у меня {from_niche}. Предлагаю продавать подарочные сертификаты друг друга на кассах — {offer}. Это допродажи без вложений для нас обоих. Рассказать детали?",
+      "offer_examples": [
+        "комиссия 10% с каждого проданного сертификата",
+        "взаимная продажа сертификатов на кассе",
+        "сертификат партнёра в подарок крупным клиентам"
+      ]
     },
     {
       "slug": "welcome-pack",
@@ -65,7 +176,12 @@
       "description": "Новому клиенту партнёра вручают ваш оффер в пакете приветствия — первое впечатление + ваш канал.",
       "how_it_works": "Партнёр вкладывает ваш оффер в пакет, который получает каждый новый клиент. Ваш оффер — первая приятность от бизнеса, которому уже доверяют.",
       "default_offer": "мини-подарок или скидка 15% в welcome-пакете",
-      "pitch_template": "Здравствуйте! Я {author}, {from_niche} по соседству. Вашим новым клиентам можно дарить приятный бонус сразу — {offer} в вашем welcome-пакете. Они будут возвращаться к вам и приходить ко мне. Обсудим?"
+      "pitch_template": "Здравствуйте! Я {author}, {from_niche} по соседству. Вашим новым клиентам можно дарить приятный бонус сразу — {offer} в вашем welcome-пакете. Они будут возвращаться к вам и приходить ко мне. Обсудим?",
+      "offer_examples": [
+        "мини-подарок или скидка 15% в welcome-пакете",
+        "образец продукта в пакете новичка",
+        "флаер с промокодом в welcome-наборе"
+      ]
     },
     {
       "slug": "bundle",
@@ -73,7 +189,12 @@
       "description": "Общий комплект из ваших услуг со скидкой: «образ + съёмка», «тренировка + смузи».",
       "how_it_works": "Собираете комплект из услуги каждого, ставите общую цену ниже суммы. Продаёте у себя и у партнёра, выручку делите по договорённости.",
       "default_offer": "комплект из наших услуг со скидкой 15%",
-      "pitch_template": "Здравствуйте! Я {author}, {from_niche} рядом. Идея: собрать совместный комплект из наших услуг — {offer}. Клиенты покупают больше и у меня, и у вас. Покажу расчёт за 10 минут?"
+      "pitch_template": "Здравствуйте! Я {author}, {from_niche} рядом. Идея: собрать совместный комплект из наших услуг — {offer}. Клиенты покупают больше и у меня, и у вас. Покажу расчёт за 10 минут?",
+      "offer_examples": [
+        "комплект из наших услуг со скидкой 15%",
+        "совместный бокс или набор по специальной цене",
+        "пакет «услуга + продукт партнёра»"
+      ]
     },
     {
       "slug": "receipt-ad",
@@ -81,51 +202,434 @@
       "description": "Ваше предложение печатается на чеках или упаковке партнёра — готовый канал без бюджета.",
       "how_it_works": "Партнёр добавляет ваш оффер и промокод на чеки или упаковку. Вы размещаете его оффер на своих. Каждый чек — мини-реклама.",
       "default_offer": "размещение оффера на чеках и упаковке",
-      "pitch_template": "Здравствуйте! Я {author}, {from_niche} по соседству. Ваши чеки и упаковка — готовый канал рекламы: предлагаю разместить там мой оффер — {offer}, а на своих размещу ваш. Интересно?"
+      "pitch_template": "Здравствуйте! Я {author}, {from_niche} по соседству. Ваши чеки и упаковка — готовый канал рекламы: предлагаю разместить там мой оффер — {offer}, а на своих размещу ваш. Интересно?",
+      "offer_examples": [
+        "размещение оффера на чеках и упаковке",
+        "взаимные флаеры на кассе",
+        "промокод партнёра на обратной стороне чека"
+      ]
     }
   ],
   "fits": [
-    {"from": "salon", "to": "coffee", "why": "Клиентки ждут процедуру или идут после неё — кофе по пути естественен", "score": 90, "mechanics": ["gift-check", "cross-coupons"]},
-    {"from": "salon", "to": "photo", "why": "Образ после салона — готовый повод для съёмки", "score": 80, "mechanics": ["bundle", "joint-event"]},
-    {"from": "salon", "to": "spa", "why": "Смежные услуги без конкуренции: красота + расслабление", "score": 85, "mechanics": ["bundle", "gift-cert"]},
-    {"from": "salon", "to": "flowers", "why": "Подарки и события: клиентка салона часто покупает цветы", "score": 75, "mechanics": ["gift-cert", "welcome-pack"]},
-    {"from": "barbershop", "to": "coffee", "why": "Клиент ждёт стрижку или заходит после — кофе рядом", "score": 85, "mechanics": ["gift-check", "cross-coupons"]},
-    {"from": "barbershop", "to": "auto", "why": "Одна аудитория: мужчины, ценящие сервис и время", "score": 80, "mechanics": ["cross-coupons", "ref-bonus"]},
-    {"from": "barbershop", "to": "clothes", "why": "Мужской шопинг и стиль — естественная пара", "score": 70, "mechanics": ["cross-coupons", "bundle"]},
-    {"from": "coffee", "to": "salon", "why": "Утренний кофе — ежедневный поток вашей аудитории рядом", "score": 85, "mechanics": ["gift-check", "welcome-pack"]},
-    {"from": "coffee", "to": "flowers", "why": "Цветы покупают по пути — аудитории совпадают", "score": 80, "mechanics": ["cross-coupons", "bundle"]},
-    {"from": "coffee", "to": "kids", "why": "Родители ждут детей с занятий — ближайшая кофейня выигрывает", "score": 75, "mechanics": ["welcome-pack", "joint-event"]},
-    {"from": "coffee", "to": "yoga", "why": "ЗОЖ-аудитория: завтрак или смузи после практики", "score": 75, "mechanics": ["bundle", "cross-coupons"]},
-    {"from": "cafe", "to": "flowers", "why": "Ужин и цветы — один вечер, два чека", "score": 75, "mechanics": ["bundle", "cross-coupons"]},
-    {"from": "cafe", "to": "kids", "why": "Семейные обеды: детям занятие — родителям спокойствие", "score": 70, "mechanics": ["welcome-pack", "joint-event"]},
-    {"from": "cafe", "to": "photo", "why": "События и съёмки заканчиваются за столом", "score": 70, "mechanics": ["joint-event", "bundle"]},
-    {"from": "fitness", "to": "spa", "why": "После нагрузки — восстановление: готовая пара", "score": 85, "mechanics": ["bundle", "ref-bonus"]},
-    {"from": "fitness", "to": "coffee", "why": "ЗОЖ-меню и протеиновые напитки для вашей аудитории", "score": 75, "mechanics": ["bundle", "cross-coupons"]},
-    {"from": "fitness", "to": "clothes", "why": "Спортивная одежда — прямая допродажа аудитории", "score": 70, "mechanics": ["cross-coupons", "ref-bonus"]},
-    {"from": "yoga", "to": "spa", "why": "Расслабление и практики — одна аудитория", "score": 80, "mechanics": ["bundle", "ref-bonus"]},
-    {"from": "yoga", "to": "coffee", "why": "Полезные завтраки после утренней практики", "score": 75, "mechanics": ["bundle", "cross-coupons"]},
-    {"from": "spa", "to": "salon", "why": "Красота и расслабление усиливают друг друга", "score": 85, "mechanics": ["bundle", "gift-cert"]},
-    {"from": "spa", "to": "flowers", "why": "Сертификат в СПА — готовая пара к букету", "score": 70, "mechanics": ["gift-cert", "welcome-pack"]},
-    {"from": "cosmetology", "to": "salon", "why": "Разные услуги одной «красивой» аудитории", "score": 85, "mechanics": ["cross-coupons", "ref-bonus"]},
-    {"from": "cosmetology", "to": "spa", "why": "Курсы процедур дополняют СПА-отдых", "score": 80, "mechanics": ["bundle", "ref-bonus"]},
-    {"from": "cosmetology", "to": "dental", "why": "Эстетика лица и улыбки — смежные решения", "score": 70, "mechanics": ["cross-coupons", "ref-bonus"]},
-    {"from": "dental", "to": "kids", "why": "Семьи с детьми — ядро пациентов клиники", "score": 80, "mechanics": ["welcome-pack", "ref-bonus"]},
-    {"from": "dental", "to": "cosmetology", "why": "Эстетика улыбки и лица — смежники", "score": 70, "mechanics": ["cross-coupons", "ref-bonus"]},
-    {"from": "kids", "to": "coffee", "why": "Родители ждут детей — кофе рядом решает их час", "score": 85, "mechanics": ["welcome-pack", "joint-event"]},
-    {"from": "kids", "to": "photo", "why": "Детские и семейные съёмки — прямая связка", "score": 80, "mechanics": ["bundle", "joint-event"]},
-    {"from": "kids", "to": "cafe", "why": "Семейные обеды после занятий", "score": 75, "mechanics": ["welcome-pack", "joint-event"]},
-    {"from": "photo", "to": "salon", "why": "Перед съёмкой нужен образ — вы первый шаг", "score": 85, "mechanics": ["bundle", "ref-bonus"]},
-    {"from": "photo", "to": "kids", "why": "Детские и семейные съёмки", "score": 80, "mechanics": ["bundle", "joint-event"]},
-    {"from": "photo", "to": "flowers", "why": "Реквизит и события — общий кейс", "score": 70, "mechanics": ["bundle", "cross-coupons"]},
-    {"from": "flowers", "to": "salon", "why": "События и подарки — общая аудитория", "score": 75, "mechanics": ["gift-cert", "welcome-pack"]},
-    {"from": "flowers", "to": "cafe", "why": "Цветы к ужину — один маршрут клиента", "score": 75, "mechanics": ["bundle", "cross-coupons"]},
-    {"from": "clothes", "to": "salon", "why": "Образ = одежда + причёска: дополняете друг друга", "score": 75, "mechanics": ["bundle", "cross-coupons"]},
-    {"from": "clothes", "to": "fitness", "why": "Спортивная линия для активной аудитории", "score": 70, "mechanics": ["cross-coupons", "ref-bonus"]},
-    {"from": "pet", "to": "coffee", "why": "Дог-френдли кофейня — место сбора владельцев", "score": 70, "mechanics": ["joint-event", "welcome-pack"]},
-    {"from": "pet", "to": "kids", "why": "Семьи с детьми часто держат питомцев", "score": 60, "mechanics": ["joint-event", "welcome-pack"]},
-    {"from": "auto", "to": "barbershop", "why": "Мужчины ценят сервис и своё время", "score": 80, "mechanics": ["cross-coupons", "ref-bonus"]},
-    {"from": "auto", "to": "coffee", "why": "Клиент ждёт машину — кофе рядом", "score": 75, "mechanics": ["gift-check", "cross-coupons"]},
-    {"from": "furniture", "to": "repair", "why": "Ремонт заканчивается мебелью", "score": 85, "mechanics": ["ref-bonus", "cross-coupons"]},
-    {"from": "repair", "to": "furniture", "why": "Новосёлам нужен и ремонт, и мебель", "score": 85, "mechanics": ["ref-bonus", "cross-coupons"]}
+    {
+      "from": "salon",
+      "to": "coffee",
+      "why": "Клиентки ждут процедуру или идут после неё — кофе по пути естественен",
+      "score": 90,
+      "mechanics": [
+        "gift-check",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "salon",
+      "to": "photo",
+      "why": "Образ после салона — готовый повод для съёмки",
+      "score": 80,
+      "mechanics": [
+        "bundle",
+        "joint-event"
+      ]
+    },
+    {
+      "from": "salon",
+      "to": "spa",
+      "why": "Смежные услуги без конкуренции: красота + расслабление",
+      "score": 85,
+      "mechanics": [
+        "bundle",
+        "gift-cert"
+      ]
+    },
+    {
+      "from": "salon",
+      "to": "flowers",
+      "why": "Подарки и события: клиентка салона часто покупает цветы",
+      "score": 75,
+      "mechanics": [
+        "gift-cert",
+        "welcome-pack"
+      ]
+    },
+    {
+      "from": "barbershop",
+      "to": "coffee",
+      "why": "Клиент ждёт стрижку или заходит после — кофе рядом",
+      "score": 85,
+      "mechanics": [
+        "gift-check",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "barbershop",
+      "to": "auto",
+      "why": "Одна аудитория: мужчины, ценящие сервис и время",
+      "score": 80,
+      "mechanics": [
+        "cross-coupons",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "barbershop",
+      "to": "clothes",
+      "why": "Мужской шопинг и стиль — естественная пара",
+      "score": 70,
+      "mechanics": [
+        "cross-coupons",
+        "bundle"
+      ]
+    },
+    {
+      "from": "coffee",
+      "to": "salon",
+      "why": "Утренний кофе — ежедневный поток вашей аудитории рядом",
+      "score": 85,
+      "mechanics": [
+        "gift-check",
+        "welcome-pack"
+      ]
+    },
+    {
+      "from": "coffee",
+      "to": "flowers",
+      "why": "Цветы покупают по пути — аудитории совпадают",
+      "score": 80,
+      "mechanics": [
+        "cross-coupons",
+        "bundle"
+      ]
+    },
+    {
+      "from": "coffee",
+      "to": "kids",
+      "why": "Родители ждут детей с занятий — ближайшая кофейня выигрывает",
+      "score": 75,
+      "mechanics": [
+        "welcome-pack",
+        "joint-event"
+      ]
+    },
+    {
+      "from": "coffee",
+      "to": "yoga",
+      "why": "ЗОЖ-аудитория: завтрак или смузи после практики",
+      "score": 75,
+      "mechanics": [
+        "bundle",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "cafe",
+      "to": "flowers",
+      "why": "Ужин и цветы — один вечер, два чека",
+      "score": 75,
+      "mechanics": [
+        "bundle",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "cafe",
+      "to": "kids",
+      "why": "Семейные обеды: детям занятие — родителям спокойствие",
+      "score": 70,
+      "mechanics": [
+        "welcome-pack",
+        "joint-event"
+      ]
+    },
+    {
+      "from": "cafe",
+      "to": "photo",
+      "why": "События и съёмки заканчиваются за столом",
+      "score": 70,
+      "mechanics": [
+        "joint-event",
+        "bundle"
+      ]
+    },
+    {
+      "from": "fitness",
+      "to": "spa",
+      "why": "После нагрузки — восстановление: готовая пара",
+      "score": 85,
+      "mechanics": [
+        "bundle",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "fitness",
+      "to": "coffee",
+      "why": "ЗОЖ-меню и протеиновые напитки для вашей аудитории",
+      "score": 75,
+      "mechanics": [
+        "bundle",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "fitness",
+      "to": "clothes",
+      "why": "Спортивная одежда — прямая допродажа аудитории",
+      "score": 70,
+      "mechanics": [
+        "cross-coupons",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "yoga",
+      "to": "spa",
+      "why": "Расслабление и практики — одна аудитория",
+      "score": 80,
+      "mechanics": [
+        "bundle",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "yoga",
+      "to": "coffee",
+      "why": "Полезные завтраки после утренней практики",
+      "score": 75,
+      "mechanics": [
+        "bundle",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "spa",
+      "to": "salon",
+      "why": "Красота и расслабление усиливают друг друга",
+      "score": 85,
+      "mechanics": [
+        "bundle",
+        "gift-cert"
+      ]
+    },
+    {
+      "from": "spa",
+      "to": "flowers",
+      "why": "Сертификат в СПА — готовая пара к букету",
+      "score": 70,
+      "mechanics": [
+        "gift-cert",
+        "welcome-pack"
+      ]
+    },
+    {
+      "from": "cosmetology",
+      "to": "salon",
+      "why": "Разные услуги одной «красивой» аудитории",
+      "score": 85,
+      "mechanics": [
+        "cross-coupons",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "cosmetology",
+      "to": "spa",
+      "why": "Курсы процедур дополняют СПА-отдых",
+      "score": 80,
+      "mechanics": [
+        "bundle",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "cosmetology",
+      "to": "dental",
+      "why": "Эстетика лица и улыбки — смежные решения",
+      "score": 70,
+      "mechanics": [
+        "cross-coupons",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "dental",
+      "to": "kids",
+      "why": "Семьи с детьми — ядро пациентов клиники",
+      "score": 80,
+      "mechanics": [
+        "welcome-pack",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "dental",
+      "to": "cosmetology",
+      "why": "Эстетика улыбки и лица — смежники",
+      "score": 70,
+      "mechanics": [
+        "cross-coupons",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "kids",
+      "to": "coffee",
+      "why": "Родители ждут детей — кофе рядом решает их час",
+      "score": 85,
+      "mechanics": [
+        "welcome-pack",
+        "joint-event"
+      ]
+    },
+    {
+      "from": "kids",
+      "to": "photo",
+      "why": "Детские и семейные съёмки — прямая связка",
+      "score": 80,
+      "mechanics": [
+        "bundle",
+        "joint-event"
+      ]
+    },
+    {
+      "from": "kids",
+      "to": "cafe",
+      "why": "Семейные обеды после занятий",
+      "score": 75,
+      "mechanics": [
+        "welcome-pack",
+        "joint-event"
+      ]
+    },
+    {
+      "from": "photo",
+      "to": "salon",
+      "why": "Перед съёмкой нужен образ — вы первый шаг",
+      "score": 85,
+      "mechanics": [
+        "bundle",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "photo",
+      "to": "kids",
+      "why": "Детские и семейные съёмки",
+      "score": 80,
+      "mechanics": [
+        "bundle",
+        "joint-event"
+      ]
+    },
+    {
+      "from": "photo",
+      "to": "flowers",
+      "why": "Реквизит и события — общий кейс",
+      "score": 70,
+      "mechanics": [
+        "bundle",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "flowers",
+      "to": "salon",
+      "why": "События и подарки — общая аудитория",
+      "score": 75,
+      "mechanics": [
+        "gift-cert",
+        "welcome-pack"
+      ]
+    },
+    {
+      "from": "flowers",
+      "to": "cafe",
+      "why": "Цветы к ужину — один маршрут клиента",
+      "score": 75,
+      "mechanics": [
+        "bundle",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "clothes",
+      "to": "salon",
+      "why": "Образ = одежда + причёска: дополняете друг друга",
+      "score": 75,
+      "mechanics": [
+        "bundle",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "clothes",
+      "to": "fitness",
+      "why": "Спортивная линия для активной аудитории",
+      "score": 70,
+      "mechanics": [
+        "cross-coupons",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "pet",
+      "to": "coffee",
+      "why": "Дог-френдли кофейня — место сбора владельцев",
+      "score": 70,
+      "mechanics": [
+        "joint-event",
+        "welcome-pack"
+      ]
+    },
+    {
+      "from": "pet",
+      "to": "kids",
+      "why": "Семьи с детьми часто держат питомцев",
+      "score": 60,
+      "mechanics": [
+        "joint-event",
+        "welcome-pack"
+      ]
+    },
+    {
+      "from": "auto",
+      "to": "barbershop",
+      "why": "Мужчины ценят сервис и своё время",
+      "score": 80,
+      "mechanics": [
+        "cross-coupons",
+        "ref-bonus"
+      ]
+    },
+    {
+      "from": "auto",
+      "to": "coffee",
+      "why": "Клиент ждёт машину — кофе рядом",
+      "score": 75,
+      "mechanics": [
+        "gift-check",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "furniture",
+      "to": "repair",
+      "why": "Ремонт заканчивается мебелью",
+      "score": 85,
+      "mechanics": [
+        "ref-bonus",
+        "cross-coupons"
+      ]
+    },
+    {
+      "from": "repair",
+      "to": "furniture",
+      "why": "Новосёлам нужен и ремонт, и мебель",
+      "score": 85,
+      "mechanics": [
+        "ref-bonus",
+        "cross-coupons"
+      ]
+    }
   ]
 }
