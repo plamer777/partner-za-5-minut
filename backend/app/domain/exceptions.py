@@ -40,6 +40,18 @@ class ConflictError(HTTPException):
         super().__init__(status_code=409, detail=f"conflict: {what}")
 
 
+class ForbiddenError(HTTPException):
+    """The actor is known but not allowed to perform the action → 403."""
+
+    def __init__(self, what: str) -> None:
+        """Build the 403 naming the denied action.
+
+        Args:
+            what: Short token naming the forbidden operation.
+        """
+        super().__init__(status_code=403, detail=f"forbidden: {what}")
+
+
 class ValidationError(HTTPException):
     """Request payload fails domain validation → 422.
 

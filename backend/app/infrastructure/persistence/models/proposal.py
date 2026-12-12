@@ -33,6 +33,7 @@ class Proposal(SQLModel, table=True):
         default=None, sa_column=Column(JSONB, nullable=True)
     )
     logo_key: str | None = None
+    manage_key_hash: str | None = None
     status: str = ProposalStatus.PENDING
     responded_at: datetime | None = None
     views: int = 0

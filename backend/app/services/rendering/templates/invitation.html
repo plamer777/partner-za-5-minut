@@ -35,12 +35,13 @@
   .letter {
     position: relative;
     width: 148mm; height: 210mm;
+    background: linear-gradient(155deg, var(--accent-soft) 0%, var(--card) 45%, var(--accent-soft) 100%);
     color: #3c2819;
   }
   .frame {
     position: absolute; top: 8mm; left: 8mm; right: 8mm; bottom: 8mm;
     border: 1.2mm solid var(--accent); border-radius: 6mm;
-    background: var(--card);
+    background: linear-gradient(180deg, var(--card) 0%, var(--card) 70%, var(--accent-soft) 130%);
   }
   .frame::before {
     content: ""; position: absolute; top: 3mm; left: 3mm; right: 3mm; bottom: 3mm;
@@ -49,40 +50,55 @@
   }
   .head {
     position: absolute; top: 0; left: 0; right: 0; height: 30mm;
-    background: var(--accent);
+    background: linear-gradient(180deg, var(--accent) 0%, var(--accent-ink) 160%);
     border-radius: 4.6mm 4.6mm 0 0;
-    padding: 7mm 12mm 0 12mm;
+    padding: 6mm 12mm 0 12mm;
     text-align: center;
   }
+  .head::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+    height: 1.4mm; background: var(--accent-ink); opacity: 0.55;
+  }
   .kicker { font-size: 8pt; letter-spacing: 0.16em; color: rgba(255,253,246,0.8); text-transform: uppercase; }
-  .title { font-size: 17pt; font-weight: bold; color: #fffdf6; margin-top: 2mm; }
-  .to    { font-size: 9pt; color: rgba(255,253,246,0.85); margin-top: 1.5mm; }
+  .title { font-size: 19pt; font-weight: bold; color: #fffdf6; margin-top: 2mm; }
+  .to    { font-size: 8.6pt; color: rgba(255,253,246,0.85); margin-top: 1.8mm; }
 
   .body {
     position: absolute; top: 36mm; left: 12mm; right: 12mm;
   }
   .pitch {
-    background: #ffffff; border: 0.3mm solid var(--accent-soft);
+    background: #ffffff;
+    border: 0.3mm solid var(--accent-soft);
+    border-left: 1.6mm solid var(--accent);
     border-radius: 4mm; padding: 7mm 8mm;
     font-size: 10.5pt; line-height: 1.55; color: #33210f;
     white-space: pre-wrap;
   }
-  .meta { margin-top: 5mm; font-size: 8.6pt; color: #6e553c; }
+  .meta { margin-top: 4mm; font-size: 8.6pt; color: #6e553c; }
   .meta b { color: var(--accent-ink); }
 
   .qrbox {
-    position: absolute; left: 12mm; right: 12mm; bottom: 10mm;
+    position: absolute; left: 12mm; right: 12mm; bottom: 12mm;
     display: flex; align-items: center; gap: 6mm;
-    border-top: 0.5mm dashed var(--accent); padding-top: 5mm;
+    background: var(--accent-soft);
+    border: 0.3mm solid var(--accent);
+    border-radius: 4mm;
+    padding: 4.5mm 6mm;
   }
   .qrbox .qr-frame {
     border: 0.8mm solid var(--accent); border-radius: 3mm;
     padding: 2.5mm; background: #ffffff;
   }
-  .qrbox img { width: 26mm; display: block; }
+  .qrbox img { width: 24mm; display: block; }
   .qr-cap { font-size: 9pt; color: var(--accent-ink); line-height: 1.45; }
   .qr-cap b { font-size: 10pt; }
   .qr-url { font-size: 7pt; color: #8a7358; margin-top: 1.5mm; word-wrap: break-word; }
+
+  .foot {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 4mm;
+    background: var(--accent);
+    border-radius: 0 0 4.4mm 4.4mm;
+  }
 </style>
 </head>
 <body>
@@ -90,17 +106,11 @@
     <div class="frame">
       <div class="head">
         <div class="kicker">Партнёрское предложение</div>
-        <div class="title">{{ pair_label }}</div>
-        <div class="to">Адресовано: {{ to_label }}</div>
+        <div class="title">{{ to_label }}</div>
+        {% if author_line %}<div class="to">От: {{ author_line }}</div>{% endif %}
       </div>
       <div class="body">
         <div class="pitch">{{ pitch_text }}</div>
-        {% if author_line or contact_text %}
-        <div class="meta">
-          {% if author_line %}<b>{{ author_line }}</b>{% endif %}
-          {% if contact_text %} · {{ contact_text }}{% endif %}
-        </div>
-        {% endif %}
       </div>
       <div class="qrbox">
         <div class="qr-frame"><img src="{{ qr_data_uri }}" alt="QR"></div>
@@ -110,6 +120,7 @@
           <div class="qr-url">{{ share_url }}</div>
         </div>
       </div>
+      <div class="foot"></div>
     </div>
   </div>
 </body>

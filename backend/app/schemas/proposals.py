@@ -33,6 +33,7 @@ class ProposalCreate(BaseModel):
     from_business_address: str | None = Field(default=None, max_length=300)
     contact_text: str | None = Field(default=None, max_length=120)
     offer_text: str = Field(default="", max_length=200)
+    pitch_text: str | None = Field(default=None, max_length=1000)
     theme: ProposalTheme = "choco"
     font: ProposalFont = "sans"
     frame: ProposalFrame = "classic"
@@ -40,9 +41,22 @@ class ProposalCreate(BaseModel):
 
 
 class ProposalRespond(BaseModel):
-    """Partner's answer on the public page."""
+    """Partner's answer on the public page.
+
+    Attributes:
+        action: accept or decline.
+        creator_key: Creator's manage key — sending it proves the actor is
+            the proposal's author, who must not answer his own card.
+    """
 
     action: Literal["accept", "decline"]
+    creator_key: str | None = Field(default=None, max_length=80)
+
+
+class PitchPreview(BaseModel):
+    """Rendered pitch letter for the wizard's live preview."""
+
+    pitch_text: str
 
 
 class ProposalOut(BaseModel):
@@ -69,5 +83,6 @@ class ProposalOut(BaseModel):
     to_business_contacts: dict | None
     status: str
     has_logo: bool
+    manage_key: str | None = None
     views: int
     created_at: datetime

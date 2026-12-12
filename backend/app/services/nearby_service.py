@@ -172,6 +172,10 @@ class NearbyService:
 
         Returns:
             Raw Overpass elements.
+
+        Raises:
+            ExternalServiceError: Every mirror failed and no stale cache
+                exists for this point.
         """
         grid_lat, grid_lon = round(lat, 3), round(lon, 3)
         cache_key = f"ovp:{niche_slug}:{grid_lat}:{grid_lon}:{self._config.NEARBY_RADIUS_M}"
@@ -180,9 +184,17 @@ class NearbyService:
         if cached is not None:
             return cached
 
-        elements = await self._geo_client.find_places(
-            lat, lon, tags, self._config.NEARBY_RADIUS_M
-        )
+        try:
+            elements = await self._geo_client.find_places(
+                lat, lon, tags, self._config.NEARBY_RADIUS_M
+            )
+        except ExternalServiceError:
+            # All mirrors are down — an aged answer beats an error page.
+            stale = await self._geo_cache_repo.get_payload_stale(cache_key)
+            if stale is not None:
+                return stale
+            raise
+
         await self._geo_cache_repo.put_payload(cache_key, elements)
         return elements
 

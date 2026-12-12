@@ -185,6 +185,84 @@ async def test_respond_unknown_proposal_returns_404(
     assert response.status_code == 404
 
 
+async def test_create_returns_manage_key_but_card_never_exposes_it(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """The creator key is issued once; public GET never leaks it."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+    assert created["manage_key"], "creation must return the manage key"
+
+    card = await http_client.get(f"/api/v1/proposals/{created['id']}")
+    assert card.status_code == 200
+    assert card.json()["manage_key"] is None
+
+
+async def test_respond_with_creator_key_forbidden_and_writes_nothing(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """The author answering his own card is a 403 — status stays pending."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+
+    response = await http_client.post(
+        f"/api/v1/proposals/{created['id']}/respond",
+        json={"action": "accept", "creator_key": created["manage_key"]},
+    )
+    assert response.status_code == 403
+
+    card = await http_client.get(f"/api/v1/proposals/{created['id']}")
+    assert card.json()["status"] == "pending"
+
+
+async def test_respond_with_wrong_key_behaves_as_partner(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """A non-matching key must not block a real partner's answer."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+
+    response = await http_client.post(
+        f"/api/v1/proposals/{created['id']}/respond",
+        json={"action": "accept", "creator_key": "not-the-key"},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "accepted"
+
+
+async def test_create_with_custom_pitch_text_stores_it_verbatim(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """A user-edited letter text wins over the mechanic template."""
+    response = await http_client.post(
+        "/api/v1/proposals",
+        json=proposal_body(pitch_text="Здравствуйте! Пишет Анна — есть идея для нас двоих."),
+    )
+    assert response.status_code == 201
+    pitch = response.json()["pitch_text"]
+    assert pitch == "Здравствуйте! Пишет Анна — есть идея для нас двоих."
+
+
+async def test_preview_pitch_renders_template_without_creating(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """The wizard preview returns the rendered letter; nothing persists."""
+    response = await http_client.post(
+        "/api/v1/proposals/preview-pitch",
+        json=proposal_body(offer_text="комплимент к заказу"),
+    )
+    assert response.status_code == 200
+    assert "комплимент к заказу" in response.json()["pitch_text"]
+
+    missing = await http_client.post(
+        "/api/v1/proposals/preview-pitch", json=proposal_body(to_slug="xxx")
+    )
+    assert missing.status_code == 404
+
+
 async def test_respond_with_unknown_action_returns_422(
     http_client: httpx.AsyncClient,
 ) -> None:

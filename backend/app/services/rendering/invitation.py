@@ -16,10 +16,8 @@ class InvitationSpec(BaseModel):
 
     Attributes:
         pitch_text: The proposal letter shown on the public page.
-        pair_label: Niche pair title («Салон красоты ↔ Кофейня»).
         to_label: Concrete addressee business or niche name.
-        author_line: Signature (author + business), if provided.
-        contact_text: Optional contact line.
+        author_line: Sender signature (author + business), if provided.
         share_url: Proposal page link encoded into the QR.
         theme: Card theme id (choco/graphite/ivory/forest).
         font: Typeface preset (sans/serif).
@@ -28,10 +26,8 @@ class InvitationSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     pitch_text: str
-    pair_label: str
     to_label: str
     author_line: str | None
-    contact_text: str | None
     share_url: str
     theme: str = "choco"
     font: str = "sans"

@@ -62,6 +62,7 @@ const wizard = { fromSlug: null, toSlug: null, mechSlug: null, to: null, mechani
 const draft = reactive({
   address: "", picked: null, places: null, resolved: "", selected: null,
   offer: "", author: "", fromBusiness: "", contact: "",
+  pitch: "", pitchCustom: false,
   theme: "choco", font: "sans", frame: "classic",
 });
 
@@ -371,9 +372,11 @@ const StepOffer = {
       }
     });
 
+    const searchFailed = ref(false);
     const search = async () => {
       if (!draft.picked || searching.value) return;
       searching.value = true;
+      searchFailed.value = false;
       error.value = "";
       draft.places = null;
       try {
@@ -385,7 +388,7 @@ const StepOffer = {
         draft.places = data.places;
       } catch (e) {
         error.value = "Поиск рядом временно недоступен — можно продолжить без выбора бизнеса.";
-        draft.places = [];
+        searchFailed.value = true;
       } finally {
         searching.value = false;
       }
@@ -398,9 +401,39 @@ const StepOffer = {
       await search();
     };
 
+    // Живое превью письма: пока пользователь текст не трогал, оно
+    // пересобирается из текущих полей; своя правка фиксируется флагом.
+    const previewPitch = async () => {
+      if (draft.pitchCustom) return;
+      try {
+        const data = await api.post("/proposals/preview-pitch", {
+          from_slug: props.from, to_slug: props.to, mechanic_slug: props.mech,
+          to_business_name: draft.selected ? draft.selected.name : null,
+          author_name: draft.author.trim() || null,
+          from_business_name: draft.fromBusiness.trim() || null,
+          contact_text: draft.contact.trim() || null,
+          offer_text: draft.offer,
+        });
+        if (!draft.pitchCustom) draft.pitch = data.pitch_text;
+      } catch (e) { /* превью не получилось — шаблон всё равно соберётся на бэке */ }
+    };
+    const resetPitch = () => { draft.pitchCustom = false; previewPitch(); };
+
+    let pitchTimer = null;
+    watch(
+      () => [draft.offer, draft.author, draft.contact, draft.fromBusiness,
+             draft.selected && draft.selected.name],
+      () => {
+        if (draft.pitchCustom) return;
+        clearTimeout(pitchTimer);
+        pitchTimer = setTimeout(previewPitch, 600);
+      }
+    );
+
     // Вернулись со сменой ниши-партнёра: адрес помним, места ищем заново.
     onMounted(() => {
       if (draft.picked && draft.places === null) search();
+      previewPitch();
     });
 
     const onLogo = (e) => {
@@ -431,6 +464,7 @@ const StepOffer = {
           from_business_address: draft.picked ? draft.picked.display : null,
           contact_text: draft.contact.trim() || null,
           offer_text: draft.offer,
+          pitch_text: draft.pitch.trim() || null,
           theme: draft.theme,
           font: draft.font,
           frame: draft.frame,
@@ -438,8 +472,10 @@ const StepOffer = {
         if (logoFile.value) {
           try { await api.upload(`/proposals/${card.id}/logo`, logoFile.value); } catch (e) { /* logo is optional */ }
         }
-        // Этот браузер — создатель: кнопок ответа на своей карточке он не увидит.
-        try { localStorage.setItem("pf_creator_" + card.id, "1"); } catch (e) { /* private mode */ }
+        // Этот браузер — создатель: ключ тоже прячет кнопки и запрещает
+        // respond на бэке (сам себе «принять» предложение нельзя).
+        try { localStorage.setItem("pf_creator_" + card.id, card.manage_key || "1"); }
+        catch (e) { /* private mode */ }
         router.push("/p/" + card.id);
       } catch (e) {
         error.value = "Не удалось создать предложение. Попробуйте ещё раз.";
@@ -448,9 +484,9 @@ const StepOffer = {
     };
 
     return {
-      draft, suggestions, searching,
+      draft, suggestions, searching, searchFailed,
       logoPreview, error, sending,
-      pickAddress, submit, categoryLabel, onLogo, placeContacts,
+      pickAddress, submit, categoryLabel, onLogo, placeContacts, resetPitch,
       THEMES, FONTS, FRAMES, OFFER_PRESETS,
     };
   },
@@ -461,7 +497,7 @@ const StepOffer = {
       <step-pills :active="3" />
       <h2 class="page-title">Кому адресовано предложение</h2>
       <p class="lead">Ниша партнёра выбрана — теперь найдём <strong>конкретный бизнес</strong>.
-        Укажите адрес вашего бизнеса: покажем подходящие заведения в радиусе 300 м,
+        Укажите адрес вашего бизнеса: покажем подходящие заведения в радиусе 700 м,
         и вы выберете адресата. Можно пропустить — получится общее предложение по нише.</p>
       <err-box :msg="error" />
 
@@ -477,7 +513,13 @@ const StepOffer = {
           </div>
         </div>
         <div class="field-hint">Выберите адрес из подсказок — и сразу найдём заведения рядом</div>
-        <div class="field-hint" v-if="searching" style="margin-top:10px">Ищем заведения рядом…</div>
+        <div class="search-progress" v-if="searching">
+          <span class="spin">◌</span> Ищем заведения рядом по открытым картам —
+          первый поиск в новой точке может занять до 20 секунд…
+        </div>
+        <div class="btn-row" v-if="searchFailed && !searching" style="margin-top:8px">
+          <button class="btn ghost" type="button" @click="search">Повторить поиск</button>
+        </div>
 
         <div class="places" v-if="draft.places !== null">
           <div v-if="draft.resolved" class="field-hint" style="margin-bottom:4px">Ваш адрес: {{ draft.resolved }}</div>
@@ -518,6 +560,16 @@ const StepOffer = {
         <input type="text" v-model="draft.fromBusiness" placeholder="Название вашего бизнеса, например: «Ласка»" />
         <input type="text" v-model="draft.author" placeholder="Ваше имя" style="margin-top:10px" />
         <input type="text" v-model="draft.contact" placeholder="Контакт для ответа: телефон или Telegram" style="margin-top:10px" />
+      </div>
+
+      <div class="form-block">
+        <label>Текст предложения</label>
+        <textarea v-model="draft.pitch" rows="7" @input="draft.pitchCustom = true"
+                  placeholder="Письмо партнёру — собрано из ваших ответов"></textarea>
+        <div class="field-hint">
+          {{ draft.pitchCustom ? "Ваш вариант — при желании отредактируйте под себя." : "Письмо собрано из ваших ответов и обновляется автоматически — можно править." }}
+          <a href="#" v-if="draft.pitchCustom" class="lead-link" @click.prevent="resetPitch">сбросить к шаблону</a>
+        </div>
       </div>
 
       <div class="form-block">
@@ -664,10 +716,17 @@ const ProposalPage = {
     };
     const respond = async (action) => {
       try {
-        card.value = await api.post(`/proposals/${props.id}/respond`, { action });
+        let creator_key = null;
+        try { creator_key = localStorage.getItem("pf_creator_" + props.id); }
+        catch (e) { /* private mode */ }
+        card.value = await api.post(`/proposals/${props.id}/respond`, { action, creator_key });
         toast.value = action === "accept" ? "Ответ записан: вы приняли предложение" : "Ответ записан: предложение отклонено";
       } catch (e) {
-        toast.value = e.status === 409 ? "Ответ уже был записан ранее" : "Не удалось отправить ответ";
+        toast.value = e.status === 409
+          ? "Ответ уже был записан ранее"
+          : e.status === 403
+            ? "Это ваша карточка — отвечать на неё должен адресат"
+            : "Не удалось отправить ответ";
       }
       setTimeout(() => (toast.value = ""), 2600);
     };
@@ -733,7 +792,7 @@ const ProposalPage = {
             </div>
           </div>
           <div class="pdf-preview" v-if="preview">
-            <iframe :src="'/api/v1/proposals/' + card.id + (preview === 'coupon' ? '/download' : '/invitation')"></iframe>
+            <iframe :src="'/api/v1/proposals/' + card.id + (preview === 'coupon' ? '/download' : '/invitation') + '?inline=1'"></iframe>
           </div>
           <div class="send-contacts" v-if="contactLinks.length">
             <span class="send-hint">Открытые контакты партнёра — отправьте сразу:</span>

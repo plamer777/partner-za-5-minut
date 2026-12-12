@@ -1,11 +1,19 @@
 """Use case: generate, personalize and serve partnership proposals."""
 
+import hashlib
+import hmac
 import io
+import secrets
 
 from PIL import Image, UnidentifiedImageError
 
 from app.core.settings import Settings
-from app.domain.exceptions import ConflictError, NotFoundError, ValidationError
+from app.domain.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.domain.proposal_status import ProposalStatus
 from app.infrastructure.persistence.models import Mechanic, Niche, Proposal
 from app.infrastructure.persistence.repositories import (
@@ -61,19 +69,12 @@ class ProposalService:
         """
         from_niche, to_niche, mechanic, template = await self._resolve_inputs(body)
 
-        pitch_text = self._renderers.pitch.render(
-            template,
-            PitchContext(
-                from_niche=from_niche,
-                to_niche=to_niche,
-                mechanic=mechanic,
-                to_business_name=body.to_business_name,
-                author_name=body.author_name,
-                from_business_name=body.from_business_name,
-                contact_text=body.contact_text,
-                offer_text=body.offer_text,
-            ),
+        pitch_text = (body.pitch_text or "").strip() or self._render_pitch(
+            body, from_niche, to_niche, mechanic, template
         )
+        # Capability token for the author's own card: issued once, stored as
+        # a hash — respond() rejects calls that carry this key.
+        manage_key = secrets.token_urlsafe(24)
 
         proposal = await self._proposal_repo.save(
             Proposal(
@@ -96,9 +97,25 @@ class ProposalService:
                     if body.to_business_contacts
                     else None
                 ),
+                manage_key_hash=self._manage_hash(manage_key),
             )
         )
-        return self._to_out(proposal, from_niche, to_niche, mechanic)
+        return self._to_out(proposal, from_niche, to_niche, mechanic, manage_key)
+
+    async def preview_pitch(self, body: ProposalCreate) -> str:
+        """Render the pitch letter without creating a proposal.
+
+        Args:
+            body: Wizard inputs (slugs + personalization fields).
+
+        Returns:
+            Rendered pitch text for the live preview.
+
+        Raises:
+            NotFoundError: Unknown niche/mechanic slug or pair not in matrix.
+        """
+        from_niche, to_niche, mechanic, template = await self._resolve_inputs(body)
+        return self._render_pitch(body, from_niche, to_niche, mechanic, template)
 
     async def get_and_register_view(self, proposal_id: str) -> ProposalOut:
         """Fetch a proposal card and count the view.
@@ -116,28 +133,40 @@ class ProposalService:
         proposal = await self._proposal_repo.register_view(proposal)
         return self._to_out(proposal, from_niche, to_niche, mechanic)
 
-    async def respond(self, proposal_id: str, action: str) -> ProposalOut:
+    async def respond(
+        self, proposal_id: str, action: str, creator_key: str | None = None
+    ) -> ProposalOut:
         """Record the partner's first answer; repeats are rejected.
 
         Args:
             proposal_id: Public proposal identifier.
             action: "accept" or "decline".
+            creator_key: Author's manage key — answering one's own card is
+                rejected (first-write-wins would lock the real partner out).
 
         Returns:
             Updated proposal card.
 
         Raises:
             NotFoundError: No proposal with that id.
+            ForbiddenError: The caller is the proposal's creator.
             ConflictError: A response was already recorded.
         """
+        proposal = await self._require(proposal_id)
+        if (
+            creator_key
+            and proposal.manage_key_hash
+            and hmac.compare_digest(
+                proposal.manage_key_hash, self._manage_hash(creator_key)
+            )
+        ):
+            raise ForbiddenError("creator-respond")
+
         status = (
             ProposalStatus.ACCEPTED if action == "accept" else ProposalStatus.DECLINED
         )
         applied = await self._proposal_repo.respond_first_wins(proposal_id, status)
         if not applied:
-            exists = await self._proposal_repo.get_by_id(proposal_id)
-            if exists is None:
-                raise NotFoundError("proposal", proposal_id)
             raise ConflictError("proposal-answered")
 
         proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
@@ -251,7 +280,7 @@ class ProposalService:
         Raises:
             NotFoundError: No proposal with that id.
         """
-        proposal, from_niche, to_niche, _ = await self._load(proposal_id)
+        proposal, _, to_niche, _ = await self._load(proposal_id)
         to_label = proposal.to_business_name or to_niche.name
         author_line = ", ".join(
             part for part in (proposal.author_name, proposal.from_business_name) if part
@@ -262,10 +291,8 @@ class ProposalService:
         return self._renderers.invitation.render(
             InvitationSpec(
                 pitch_text=proposal.pitch_text,
-                pair_label=f"{from_niche.name} ↔ {to_niche.name}",
                 to_label=to_label,
                 author_line=author_line,
-                contact_text=proposal.contact_text,
                 share_url=self._share_url(proposal, base_url),
                 theme=proposal.theme,
                 font=proposal.font,
@@ -366,6 +393,52 @@ class ProposalService:
         template = fit_mechanic.pitch_template if fit_mechanic else ""
         return from_niche, to_niche, mechanic, template
 
+    def _render_pitch(
+        self,
+        body: ProposalCreate,
+        from_niche: Niche,
+        to_niche: Niche,
+        mechanic: Mechanic,
+        template: str,
+    ) -> str:
+        """Render the pitch letter from the pair's template and wizard inputs.
+
+        Args:
+            body: Wizard inputs (personalization fields).
+            from_niche: Author niche.
+            to_niche: Partner niche.
+            mechanic: Chosen mechanic.
+            template: Pitch template resolved for the pair+mechanic.
+
+        Returns:
+            Rendered pitch text.
+        """
+        return self._renderers.pitch.render(
+            template,
+            PitchContext(
+                from_niche=from_niche,
+                to_niche=to_niche,
+                mechanic=mechanic,
+                to_business_name=body.to_business_name,
+                author_name=body.author_name,
+                from_business_name=body.from_business_name,
+                contact_text=body.contact_text,
+                offer_text=body.offer_text,
+            ),
+        )
+
+    @staticmethod
+    def _manage_hash(key: str) -> str:
+        """Hash the manage key for storage — raw keys never reach the DB.
+
+        Args:
+            key: Issued manage key.
+
+        Returns:
+            SHA-256 hex digest.
+        """
+        return hashlib.sha256(key.encode()).hexdigest()
+
     @staticmethod
     def _share_url(proposal: Proposal, base_url: str) -> str:
         """Build the absolute public link for QR and PDF.
@@ -385,6 +458,7 @@ class ProposalService:
         from_niche: Niche,
         to_niche: Niche,
         mechanic: Mechanic,
+        manage_key: str | None = None,
     ) -> ProposalOut:
         """Map the record to its public card.
 
@@ -393,6 +467,7 @@ class ProposalService:
             from_niche: Author niche.
             to_niche: Partner niche.
             mechanic: Mechanic.
+            manage_key: Creator key — set only in the create() response.
 
         Returns:
             ProposalOut for the API response.
@@ -417,6 +492,7 @@ class ProposalService:
             to_business_contacts=proposal.to_business_contacts,
             status=proposal.status,
             has_logo=proposal.logo_key is not None,
+            manage_key=manage_key,
             views=proposal.views,
             created_at=proposal.created_at,
         )

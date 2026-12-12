@@ -2,7 +2,12 @@ from fastapi import APIRouter, Depends, Request, UploadFile
 from fastapi.responses import Response
 
 from app.api.v1.deps import get_proposal_service
-from app.schemas.proposals import ProposalCreate, ProposalOut, ProposalRespond
+from app.schemas.proposals import (
+    PitchPreview,
+    ProposalCreate,
+    ProposalOut,
+    ProposalRespond,
+)
 from app.services.proposal_service import ProposalService
 
 router = APIRouter(tags=["proposals"])
@@ -23,6 +28,23 @@ async def create_proposal(
         Proposal card with the share link.
     """
     return await service.create(body)
+
+
+@router.post("/proposals/preview-pitch", response_model=PitchPreview)
+async def preview_pitch(
+    body: ProposalCreate,
+    service: ProposalService = Depends(get_proposal_service),
+) -> PitchPreview:
+    """Render the pitch letter for the wizard's live preview — no record.
+
+    Args:
+        body: Wizard inputs (same shape as creation).
+        service: Proposal use case.
+
+    Returns:
+        Rendered pitch text.
+    """
+    return PitchPreview(pitch_text=await service.preview_pitch(body))
 
 
 @router.get("/proposals/{proposal_id}", response_model=ProposalOut)
@@ -58,7 +80,7 @@ async def respond_proposal(
     Returns:
         Updated proposal card.
     """
-    return await service.respond(proposal_id, body.action)
+    return await service.respond(proposal_id, body.action, body.creator_key)
 
 
 @router.post("/proposals/{proposal_id}/logo", status_code=204)
@@ -123,23 +145,26 @@ async def get_qr(
 @router.get("/proposals/{proposal_id}/download")
 async def download_coupon(
     proposal_id: str,
+    inline: bool = False,
     service: ProposalService = Depends(get_proposal_service),
 ) -> Response:
-    """Downloadable A5 coupon PDF for the proposal (for partner counters).
+    """A5 coupon PDF for the proposal (for partner counters).
 
     Args:
         proposal_id: Public identifier.
+        inline: Serve inline for in-page preview instead of attachment.
         service: Proposal use case.
 
     Returns:
-        PDF document as an attachment.
+        PDF document.
     """
     pdf = await service.coupon_pdf(proposal_id)
+    disposition = "inline" if inline else "attachment"
     return Response(
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="coupon-{proposal_id}.pdf"'
+            "Content-Disposition": f'{disposition}; filename="coupon-{proposal_id}.pdf"'
         },
     )
 
@@ -148,23 +173,26 @@ async def download_coupon(
 async def download_invitation(
     proposal_id: str,
     request: Request,
+    inline: bool = False,
     service: ProposalService = Depends(get_proposal_service),
 ) -> Response:
-    """Downloadable invitation letter PDF for the partner (B2B artifact).
+    """Invitation letter PDF for the partner (B2B artifact).
 
     Args:
         proposal_id: Public identifier.
         request: Request (for the external base URL in the QR).
+        inline: Serve inline for in-page preview instead of attachment.
         service: Proposal use case.
 
     Returns:
-        PDF document as an attachment.
+        PDF document.
     """
     pdf = await service.invitation_pdf(proposal_id, str(request.base_url))
+    disposition = "inline" if inline else "attachment"
     return Response(
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="invitation-{proposal_id}.pdf"'
+            "Content-Disposition": f'{disposition}; filename="invitation-{proposal_id}.pdf"'
         },
     )

@@ -351,6 +351,14 @@ textarea { resize: vertical; min-height: 70px; }
 /* ---------- Служебные ---------- */
 .loader { text-align: center; padding: 60px 0; color: var(--ink-soft); }
 .loader .spin { display: inline-block; font-size: 2rem; animation: spin 1s linear infinite; }
+.search-progress {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 12px; padding: 10px 14px;
+  color: var(--ink-soft); font-size: 0.9rem;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.search-progress .spin { display: inline-block; animation: spin 1.2s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .error-box { background: #40201a; border: 1px solid #6b3524; color: #f0ab92; border-radius: 14px; padding: 16px 20px; margin-bottom: 18px; }

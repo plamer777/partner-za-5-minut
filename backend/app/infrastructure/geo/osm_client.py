@@ -3,8 +3,10 @@
 The public OSM endpoints are heavily rate-limited (Nominatim allows 1 rps
 with a User-Agent), so the client stays thin: caching lives one level up,
 in NearbyService via GeoCacheRepository. Overpass degrades frequently —
-its instances are tried in OSM_OVERPASS_URLS order.
+its instances are raced in parallel, the first success wins.
 """
+
+import asyncio
 
 import httpx
 
@@ -16,14 +18,18 @@ from app.infrastructure.geo.client import GeoSearchClient
 class OsmClient(GeoSearchClient):
     """Async geo search over the public OSM APIs."""
 
-    def __init__(self, config: Settings) -> None:
+    def __init__(
+        self, config: Settings, http_client: httpx.AsyncClient | None = None
+    ) -> None:
         """Create the HTTP client with required headers and timeouts.
 
         Args:
             config: Settings carrying provider URLs and the timeout.
+            http_client: Pre-built client (test doubles inject transports);
+                None creates the real one.
         """
         self._config = config
-        self._http = httpx.AsyncClient(
+        self._http = http_client or httpx.AsyncClient(
             headers={"User-Agent": config.OSM_USER_AGENT},
             timeout=httpx.Timeout(config.GEO_TIMEOUT_SECONDS, connect=10.0),
         )
@@ -125,20 +131,57 @@ class OsmClient(GeoSearchClient):
         selectors = "".join(
             f'nwr(around:{radius_m},{lat},{lon})["{k}"="{v}"];' for k, v in tags
         )
-        query = f"[out:json][timeout:25];({selectors});out center tags 40;"
+        # Overpass timeout stays below the HTTP timeout, otherwise httpx
+        # kills the request while the mirror is still working on the query.
+        query = f"[out:json][timeout:15];({selectors});out center tags 30;"
 
+        # Mirrors degrade independently — race them and take the first
+        # success instead of waiting out every dead instance in order.
+        urls = [u.strip() for u in self._config.OSM_OVERPASS_URLS.split(",")]
+        tasks = [
+            asyncio.create_task(self._query_overpass(url, query)) for url in urls
+        ]
         last_error: Exception | None = None
-        for base_url in self._config.OSM_OVERPASS_URLS.split(","):
-            try:
-                resp = await self._http.post(
-                    base_url.strip(), data={"data": query}
-                )
-                resp.raise_for_status()
-                return resp.json().get("elements", [])
-            except (httpx.HTTPError, ValueError) as exc:
-                last_error = exc
+        try:
+            for future in asyncio.as_completed(tasks):
+                try:
+                    return await future
+                except ExternalServiceError as exc:
+                    last_error = exc
+        finally:
+            for task in tasks:
+                task.cancel()
 
+        if isinstance(last_error, ExternalServiceError):
+            raise last_error
         raise ExternalServiceError("Overpass", last_error)
+
+    async def _query_overpass(self, base_url: str, query: str) -> list[dict]:
+        """POST the query to one mirror; the `error` body counts as failure.
+
+        Overpass answers 200 with {"error": ...} on bans and rejections —
+        treating that as an empty result would hide real provider failures.
+
+        Args:
+            base_url: Overpass interpreter endpoint.
+            query: Overpass QL query text.
+
+        Returns:
+            Raw Overpass elements.
+
+        Raises:
+            ExternalServiceError: HTTP/parse failure or an error payload.
+        """
+        try:
+            resp = await self._http.post(base_url, data={"data": query})
+            resp.raise_for_status()
+            payload = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ExternalServiceError("Overpass", exc) from exc
+
+        if "error" in payload:
+            raise ExternalServiceError("Overpass", payload["error"])
+        return payload.get("elements", [])
 
     async def lookup_addresses(self, osm_ids: list[str]) -> dict[str, str]:
         """Resolve POI addresses via Nominatim /lookup in one request.

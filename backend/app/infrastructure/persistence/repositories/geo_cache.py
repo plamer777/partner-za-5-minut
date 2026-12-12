@@ -46,6 +46,21 @@ class GeoCacheRepository:
 
         return json.loads(row.payload)
 
+    async def get_payload_stale(self, cache_key: str) -> Any | None:
+        """Read a cached payload ignoring TTL — the degraded-mode fallback.
+
+        Args:
+            cache_key: Normalized request key.
+
+        Returns:
+            Parsed payload or None when nothing was ever cached.
+        """
+        result = await self._session.exec(
+            select(GeoCache).where(GeoCache.cache_key == cache_key)
+        )
+        row = result.first()
+        return json.loads(row.payload) if row is not None else None
+
     async def put_payload(self, cache_key: str, payload: Any) -> None:
         """Upsert a cached payload.
 

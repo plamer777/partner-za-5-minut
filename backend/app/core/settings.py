@@ -88,12 +88,17 @@ class Settings(BaseSettings):
     # OpenStreetMap: Nominatim and Overpass are rate-limited public APIs,
     # so every response is cached in geo_cache.
     OSM_NOMINATIM_URL: str = "https://nominatim.openstreetmap.org/search"
-    # Overpass mirrors in fallback order — the main instance degrades often.
+    # Overpass mirrors are queried in parallel — first success wins,
+    # so dead instances never slow the request down. Only planet-wide
+    # mirrors belong here: regional ones (overpass.osm.ch etc.) answer
+    # empty outside their extract and would win the race with nothing.
     OSM_OVERPASS_URLS: str = (
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter,"
         "https://overpass-api.de/api/interpreter,"
         "https://overpass.kumi.systems/api/interpreter,"
-        "https://overpass.private.coffee/api/interpreter"
+        "https://overpass.private.coffee/api/interpreter,"
+        "https://overpass.nchc.org.tw/api/interpreter,"
+        "https://overpass.openstreetmap.ru/api/interpreter"
     )
     OSM_USER_AGENT: str = "partner-za-5-minut/1.0"
     GEO_TIMEOUT_SECONDS: float = 20.0
