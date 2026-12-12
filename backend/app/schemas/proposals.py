@@ -4,7 +4,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 ProposalTheme = Literal["choco", "graphite", "ivory", "forest"]
-ProposalFont = Literal["sans", "serif"]
+ProposalFont = Literal[
+    "sans", "serif", "montserrat", "ptsans", "ptserif", "playfair"
+]
 ProposalFrame = Literal["classic", "ticket", "minimal"]
 
 
@@ -51,6 +53,19 @@ class ProposalRespond(BaseModel):
 
     action: Literal["accept", "decline"]
     creator_key: str | None = Field(default=None, max_length=80)
+
+
+class ProposalDesign(BaseModel):
+    """Creator's design update for an existing proposal card.
+
+    Attributes:
+        creator_key: Manage key proving the caller owns the card.
+    """
+
+    creator_key: str = Field(max_length=80)
+    theme: ProposalTheme
+    font: ProposalFont
+    frame: ProposalFrame
 
 
 class PitchPreview(BaseModel):

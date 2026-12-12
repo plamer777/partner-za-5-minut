@@ -133,6 +133,11 @@ class Settings(BaseSettings):
 
     FRONTEND_DIR: str = str(REPO_ROOT / "frontend")
 
+    # External URL baked into QR codes and share links. The request's own
+    # base URL resolves to localhost on a dev machine — a phone scanning
+    # the QR cannot reach it, so deployments set the public origin here.
+    PUBLIC_BASE_URL: str | None = None
+
     # OpenStreetMap: Nominatim and Overpass are rate-limited public APIs,
     # so every response is cached in Redis.
     OSM_NOMINATIM_URL: str = "https://nominatim.openstreetmap.org/search"

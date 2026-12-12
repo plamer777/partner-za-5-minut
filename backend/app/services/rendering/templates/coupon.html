@@ -21,22 +21,79 @@
     font-weight: bold;
     src: url("{{ font_dir }}/DejaVuSerif-Bold.ttf");
   }
+  @font-face {
+    font-family: "Montserrat";
+    src: url("{{ font_dir }}/Montserrat-Regular.ttf");
+  }
+  @font-face {
+    font-family: "Montserrat";
+    font-weight: bold;
+    src: url("{{ font_dir }}/Montserrat-Bold.ttf");
+  }
+  @font-face {
+    font-family: "PT Sans";
+    src: url("{{ font_dir }}/PTSans-Regular.ttf");
+  }
+  @font-face {
+    font-family: "PT Sans";
+    font-weight: bold;
+    src: url("{{ font_dir }}/PTSans-Bold.ttf");
+  }
+  @font-face {
+    font-family: "PT Serif";
+    src: url("{{ font_dir }}/PTSerif-Regular.ttf");
+  }
+  @font-face {
+    font-family: "PT Serif";
+    font-weight: bold;
+    src: url("{{ font_dir }}/PTSerif-Bold.ttf");
+  }
+  @font-face {
+    font-family: "Playfair Display";
+    src: url("{{ font_dir }}/PlayfairDisplay-Regular.ttf");
+  }
+  @font-face {
+    font-family: "Playfair Display";
+    font-weight: bold;
+    src: url("{{ font_dir }}/PlayfairDisplay-Bold.ttf");
+  }
   @page { size: A5 landscape; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
-  .f-sans  { font-family: "DejaVu", sans-serif; }
-  .f-serif { font-family: "DejaVu Serif", serif; }
+  .f-sans       { font-family: "DejaVu", sans-serif; }
+  .f-serif      { font-family: "DejaVu Serif", serif; }
+  .f-montserrat { font-family: "Montserrat", sans-serif; }
+  .f-ptsans     { font-family: "PT Sans", sans-serif; }
+  .f-ptserif    { font-family: "PT Serif", serif; }
+  .f-playfair   { font-family: "Playfair Display", serif; }
 
-  /* Print-friendly palettes: tinted card + solid accent header per theme. */
-  .coupon { --accent: #8c5a28; --accent-ink: #5d3a16; --accent-soft: #f3e7d7; --card: #fffaf2; }
-  .coupon.t-graphite { --accent: #33507d; --accent-ink: #22344f; --accent-soft: #dde5f2; --card: #f6f8fb; }
-  .coupon.t-ivory    { --accent: #b06a2c; --accent-ink: #7d4f20; --accent-soft: #f0e2cf; --card: #fbf4e4; }
-  .coupon.t-forest   { --accent: #3a6b4c; --accent-ink: #274a35; --accent-soft: #dfe9e0; --card: #f2f6f0; }
+  /* Full palettes: page background, card tint, accent family, ink. */
+  .coupon {
+    --page: #33200f; --card: #fdf4e3; --accent: #c98a3d;
+    --accent-ink: #7d4f1a; --accent-soft: #eeddbf;
+    --ink: #3c2819; --muted: #8a6f4d; --head-ink: #fff6e8;
+  }
+  .coupon.t-graphite {
+    --page: #1c2029; --card: #eef2f8; --accent: #48638f;
+    --accent-ink: #22344f; --accent-soft: #ccd7e9;
+    --ink: #242c3a; --muted: #66707f; --head-ink: #eef2fb;
+  }
+  .coupon.t-ivory {
+    --page: #efe4cd; --card: #fffdf6; --accent: #a9602a;
+    --accent-ink: #71451d; --accent-soft: #edddc6;
+    --ink: #43331f; --muted: #8b7454; --head-ink: #fff7ea;
+  }
+  .coupon.t-forest {
+    --page: #14251b; --card: #edf5ea; --accent: #35714f;
+    --accent-ink: #1f4a32; --accent-soft: #cfe3cf;
+    --ink: #203526; --muted: #5f7862; --head-ink: #edf7ec;
+  }
 
   .coupon {
     position: relative;
     width: 210mm; height: 148mm;
-    color: #3c2819;
+    background: var(--page);
+    color: var(--ink);
   }
   .frame {
     position: absolute; top: 9mm; left: 9mm; right: 9mm; bottom: 9mm;
@@ -47,7 +104,7 @@
   .fr-ticket .frame { border-style: dashed; }
   .fr-ticket .notch {
     position: absolute; top: 63mm; width: 11mm; height: 11mm;
-    border-radius: 50%; background: #ffffff;
+    border-radius: 50%; background: var(--page);
     border: 1mm solid var(--accent);
   }
   .fr-ticket .notch-l { left: -6.5mm; }
@@ -56,13 +113,13 @@
   .fr-minimal .frame { border: none; }
   .head {
     position: absolute; top: 0; left: 0; right: 0; height: 30mm;
-    background: var(--accent);
+    background: linear-gradient(180deg, var(--accent) 0%, var(--accent-ink) 170%);
     border-radius: 4.6mm 4.6mm 0 0;
-    border-bottom: 0.5mm dashed var(--accent-ink);
+    border-bottom: 0.5mm dashed var(--head-ink);
     padding: 7mm 14mm 0 14mm;
   }
-  .title { font-size: 21pt; font-weight: bold; color: #fffdf6; }
-  .pair  { font-size: 10pt; color: rgba(255, 253, 246, 0.85); margin-top: 1.5mm; }
+  .title { font-size: 21pt; font-weight: bold; color: var(--head-ink); }
+  .pair  { font-size: 10pt; color: var(--head-ink); opacity: 0.85; margin-top: 1.5mm; }
   .offer {
     position: absolute; top: 40mm; left: 14mm; right: 14mm;
     font-size: 19pt; font-weight: bold; line-height: 1.35;
@@ -74,7 +131,7 @@
   }
   .footer {
     position: absolute; left: 14mm; right: 14mm; bottom: 7mm;
-    font-size: 8.6pt; color: #6e553c;
+    font-size: 8.6pt; color: var(--muted);
     border-top: 0.5mm dashed var(--accent);
     padding-top: 3mm;
   }

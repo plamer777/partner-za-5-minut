@@ -51,6 +51,7 @@ class Container:
                 on the shared broker connection.
         """
         self._settings = config or settings
+        self.settings = self._settings
         install_secret_redaction()
         self.engine = create_async_engine(
             self._settings.database_url,

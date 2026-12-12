@@ -1,16 +1,34 @@
 from fastapi import APIRouter, Depends, Request, UploadFile
 from fastapi.responses import Response
 
-from app.api.v1.deps import get_proposal_service
+from app.api.v1.deps import get_container, get_proposal_service
+from app.core.container import Container
 from app.schemas.proposals import (
     PitchPreview,
     ProposalCreate,
+    ProposalDesign,
     ProposalOut,
     ProposalRespond,
 )
 from app.services.proposal_service import ProposalService
 
 router = APIRouter(tags=["proposals"])
+
+
+def _external_base(request: Request, container: Container) -> str:
+    """Resolve the public origin baked into QR/share links.
+
+    Deployments expose the app under PUBLIC_BASE_URL; without it the
+    request's own base URL is the best available guess.
+
+    Args:
+        request: Current HTTP request.
+        container: Application container (settings source).
+
+    Returns:
+        Absolute base URL string.
+    """
+    return container.settings.PUBLIC_BASE_URL or str(request.base_url)
 
 
 @router.post("/proposals", response_model=ProposalOut, status_code=201)
@@ -62,6 +80,25 @@ async def get_proposal(
         Proposal card.
     """
     return await service.get_and_register_view(proposal_id)
+
+
+@router.patch("/proposals/{proposal_id}", response_model=ProposalOut)
+async def update_design(
+    proposal_id: str,
+    body: ProposalDesign,
+    service: ProposalService = Depends(get_proposal_service),
+) -> ProposalOut:
+    """Update the card's palette/font/frame — creator key required.
+
+    Args:
+        proposal_id: Public identifier.
+        body: New design ids plus the creator's manage key.
+        service: Proposal use case.
+
+    Returns:
+        Updated proposal card.
+    """
+    return await service.update_design(proposal_id, body)
 
 
 @router.post("/proposals/{proposal_id}/respond", response_model=ProposalOut)
@@ -127,6 +164,7 @@ async def get_qr(
     proposal_id: str,
     request: Request,
     service: ProposalService = Depends(get_proposal_service),
+    container: Container = Depends(get_container),
 ) -> Response:
     """QR code pointing at the public share link.
 
@@ -138,7 +176,7 @@ async def get_qr(
     Returns:
         PNG image.
     """
-    png = await service.qr_image(proposal_id, str(request.base_url))
+    png = await service.qr_image(proposal_id, _external_base(request, container))
     return Response(content=png, media_type="image/png")
 
 
@@ -175,6 +213,7 @@ async def download_invitation(
     request: Request,
     inline: bool = False,
     service: ProposalService = Depends(get_proposal_service),
+    container: Container = Depends(get_container),
 ) -> Response:
     """Invitation letter PDF for the partner (B2B artifact).
 
@@ -187,7 +226,9 @@ async def download_invitation(
     Returns:
         PDF document.
     """
-    pdf = await service.invitation_pdf(proposal_id, str(request.base_url))
+    pdf = await service.invitation_pdf(
+        proposal_id, _external_base(request, container)
+    )
     disposition = "inline" if inline else "attachment"
     return Response(
         content=pdf,

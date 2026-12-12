@@ -21,22 +21,79 @@
     font-weight: bold;
     src: url("{{ font_dir }}/DejaVuSerif-Bold.ttf");
   }
+  @font-face {
+    font-family: "Montserrat";
+    src: url("{{ font_dir }}/Montserrat-Regular.ttf");
+  }
+  @font-face {
+    font-family: "Montserrat";
+    font-weight: bold;
+    src: url("{{ font_dir }}/Montserrat-Bold.ttf");
+  }
+  @font-face {
+    font-family: "PT Sans";
+    src: url("{{ font_dir }}/PTSans-Regular.ttf");
+  }
+  @font-face {
+    font-family: "PT Sans";
+    font-weight: bold;
+    src: url("{{ font_dir }}/PTSans-Bold.ttf");
+  }
+  @font-face {
+    font-family: "PT Serif";
+    src: url("{{ font_dir }}/PTSerif-Regular.ttf");
+  }
+  @font-face {
+    font-family: "PT Serif";
+    font-weight: bold;
+    src: url("{{ font_dir }}/PTSerif-Bold.ttf");
+  }
+  @font-face {
+    font-family: "Playfair Display";
+    src: url("{{ font_dir }}/PlayfairDisplay-Regular.ttf");
+  }
+  @font-face {
+    font-family: "Playfair Display";
+    font-weight: bold;
+    src: url("{{ font_dir }}/PlayfairDisplay-Bold.ttf");
+  }
   @page { size: A5 portrait; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
-  .f-sans  { font-family: "DejaVu", sans-serif; }
-  .f-serif { font-family: "DejaVu Serif", serif; }
+  .f-sans       { font-family: "DejaVu", sans-serif; }
+  .f-serif      { font-family: "DejaVu Serif", serif; }
+  .f-montserrat { font-family: "Montserrat", sans-serif; }
+  .f-ptsans     { font-family: "PT Sans", sans-serif; }
+  .f-ptserif    { font-family: "PT Serif", serif; }
+  .f-playfair   { font-family: "Playfair Display", serif; }
 
-  .letter { --accent: #8c5a28; --accent-ink: #5d3a16; --accent-soft: #f3e7d7; --card: #fffaf2; }
-  .letter.t-graphite { --accent: #33507d; --accent-ink: #22344f; --accent-soft: #dde5f2; --card: #f6f8fb; }
-  .letter.t-ivory    { --accent: #b06a2c; --accent-ink: #7d4f20; --accent-soft: #f0e2cf; --card: #fbf4e4; }
-  .letter.t-forest   { --accent: #3a6b4c; --accent-ink: #274a35; --accent-soft: #dfe9e0; --card: #f2f6f0; }
+  /* Full palettes: page background, card tint, accent family, ink. */
+  .letter {
+    --page: #33200f; --card: #fdf4e3; --accent: #c98a3d;
+    --accent-ink: #7d4f1a; --accent-soft: #eeddbf;
+    --ink: #3c2819; --muted: #8a6f4d; --head-ink: #fff6e8;
+  }
+  .letter.t-graphite {
+    --page: #1c2029; --card: #eef2f8; --accent: #48638f;
+    --accent-ink: #22344f; --accent-soft: #ccd7e9;
+    --ink: #242c3a; --muted: #66707f; --head-ink: #eef2fb;
+  }
+  .letter.t-ivory {
+    --page: #efe4cd; --card: #fffdf6; --accent: #a9602a;
+    --accent-ink: #71451d; --accent-soft: #edddc6;
+    --ink: #43331f; --muted: #8b7454; --head-ink: #fff7ea;
+  }
+  .letter.t-forest {
+    --page: #14251b; --card: #edf5ea; --accent: #35714f;
+    --accent-ink: #1f4a32; --accent-soft: #cfe3cf;
+    --ink: #203526; --muted: #5f7862; --head-ink: #edf7ec;
+  }
 
   .letter {
     position: relative;
     width: 148mm; height: 210mm;
-    background: linear-gradient(155deg, var(--accent-soft) 0%, var(--card) 45%, var(--accent-soft) 100%);
-    color: #3c2819;
+    background: linear-gradient(155deg, var(--accent-ink) 0%, var(--page) 45%, var(--accent-ink) 100%);
+    color: var(--ink);
   }
   .frame {
     position: absolute; top: 8mm; left: 8mm; right: 8mm; bottom: 8mm;
@@ -59,9 +116,9 @@
     content: ""; position: absolute; left: 0; right: 0; bottom: 0;
     height: 1.4mm; background: var(--accent-ink); opacity: 0.55;
   }
-  .kicker { font-size: 8pt; letter-spacing: 0.16em; color: rgba(255,253,246,0.8); text-transform: uppercase; }
-  .title { font-size: 19pt; font-weight: bold; color: #fffdf6; margin-top: 2mm; }
-  .to    { font-size: 8.6pt; color: rgba(255,253,246,0.85); margin-top: 1.8mm; }
+  .kicker { font-size: 8pt; letter-spacing: 0.16em; color: var(--head-ink); opacity: 0.8; text-transform: uppercase; }
+  .title { font-size: 19pt; font-weight: bold; color: var(--head-ink); margin-top: 2mm; }
+  .to    { font-size: 8.6pt; color: var(--head-ink); opacity: 0.85; margin-top: 1.8mm; }
 
   .body {
     position: absolute; top: 36mm; left: 12mm; right: 12mm;
@@ -71,10 +128,10 @@
     border: 0.3mm solid var(--accent-soft);
     border-left: 1.6mm solid var(--accent);
     border-radius: 4mm; padding: 7mm 8mm;
-    font-size: 10.5pt; line-height: 1.55; color: #33210f;
+    font-size: 10.5pt; line-height: 1.55; color: var(--ink);
     white-space: pre-wrap;
   }
-  .meta { margin-top: 4mm; font-size: 8.6pt; color: #6e553c; }
+  .meta { margin-top: 4mm; font-size: 8.6pt; color: var(--muted); }
   .meta b { color: var(--accent-ink); }
 
   .qrbox {
@@ -92,7 +149,7 @@
   .qrbox img { width: 24mm; display: block; }
   .qr-cap { font-size: 9pt; color: var(--accent-ink); line-height: 1.45; }
   .qr-cap b { font-size: 10pt; }
-  .qr-url { font-size: 7pt; color: #8a7358; margin-top: 1.5mm; word-wrap: break-word; }
+  .qr-url { font-size: 7pt; color: var(--muted); margin-top: 1.5mm; word-wrap: break-word; }
 
   .foot {
     position: absolute; bottom: 0; left: 0; right: 0; height: 4mm;

@@ -65,6 +65,27 @@ class ProposalRepository:
         await self._session.refresh(proposal)
         return proposal
 
+    async def update_design(
+        self, proposal: Proposal, *, theme: str, font: str, frame: str
+    ) -> Proposal:
+        """Rewrite the card's visual design fields.
+
+        Args:
+            proposal: Fetched proposal record.
+            theme: Palette preset id.
+            font: Font family preset id.
+            frame: Frame preset id.
+
+        Returns:
+            The record refreshed with the new design.
+        """
+        proposal.theme = theme
+        proposal.font = font
+        proposal.frame = frame
+        await commit_or_raise(self._session, "Proposal")
+        await self._session.refresh(proposal)
+        return proposal
+
     async def respond_first_wins(
         self, proposal_id: str, status: ProposalStatus
     ) -> Proposal | None:

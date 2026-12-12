@@ -362,3 +362,44 @@ async def test_invitation_pdf_serves_letter_with_qr(
 
     missing = await http_client.get("/api/v1/proposals/nope/invitation")
     assert missing.status_code == 404
+
+
+async def test_design_patch_requires_creator_key(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """Design update is guarded by the manage key: wrong key 403, the
+    right one rewrites theme/font/frame; unknown card 404."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+    pid = created["id"]
+
+    wrong = await http_client.patch(
+        f"/api/v1/proposals/{pid}",
+        json={"creator_key": "bogus", "theme": "forest", "font": "playfair", "frame": "ticket"},
+    )
+    assert wrong.status_code == 403
+
+    ok = await http_client.patch(
+        f"/api/v1/proposals/{pid}",
+        json={
+            "creator_key": created["manage_key"],
+            "theme": "forest",
+            "font": "playfair",
+            "frame": "ticket",
+        },
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert (body["theme"], body["font"], body["frame"]) == (
+        "forest", "playfair", "ticket",
+    )
+
+    fetched = await http_client.get(f"/api/v1/proposals/{pid}")
+    assert fetched.json()["theme"] == "forest"
+
+    missing = await http_client.patch(
+        "/api/v1/proposals/nope",
+        json={"creator_key": "x", "theme": "ivory", "font": "sans", "frame": "classic"},
+    )
+    assert missing.status_code == 404

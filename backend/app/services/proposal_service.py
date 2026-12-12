@@ -20,7 +20,11 @@ from app.infrastructure.storage.exceptions import (
     StorageError,
     StorageObjectMissing,
 )
-from app.schemas.proposals import ProposalCreate, ProposalOut
+from app.schemas.proposals import (
+    ProposalCreate,
+    ProposalDesign,
+    ProposalOut,
+)
 from app.services.rendering.coupon import CouponSpec
 from app.services.rendering.invitation import InvitationSpec
 from app.services.rendering.pitch import PitchContext
@@ -152,13 +156,7 @@ class ProposalService:
             HTTPException: A response was already recorded.
         """
         proposal = await self._require(proposal_id)
-        if (
-            creator_key
-            and proposal.manage_key_hash
-            and hmac.compare_digest(
-                proposal.manage_key_hash, self._manage_hash(creator_key)
-            )
-        ):
+        if self._is_creator(proposal, creator_key):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "forbidden: creator-respond")
 
         new_status = (
@@ -169,6 +167,34 @@ class ProposalService:
             raise HTTPException(status.HTTP_409_CONFLICT, "conflict: proposal-answered")
 
         proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
+        return self._to_out(proposal, from_niche, to_niche, mechanic)
+
+    async def update_design(
+        self, proposal_id: str, body: ProposalDesign
+    ) -> ProposalOut:
+        """Rewrite the card's palette/font/frame — creator only.
+
+        Args:
+            proposal_id: Public proposal identifier.
+            body: New design ids plus the creator's manage key.
+
+        Returns:
+            Updated proposal card.
+
+        Raises:
+            HTTPException: No proposal with that id.
+            HTTPException: The manage key does not match the card's hash.
+        """
+        proposal = await self._require(proposal_id)
+        if not self._is_creator(proposal, body.creator_key):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "forbidden: manage-key-mismatch"
+            )
+
+        proposal = await self._proposal_repo.update_design(
+            proposal, theme=body.theme, font=body.font, frame=body.frame
+        )
+        from_niche, to_niche, mechanic = await self._load_refs(proposal)
         return self._to_out(proposal, from_niche, to_niche, mechanic)
 
     async def attach_logo(
@@ -361,13 +387,47 @@ class ProposalService:
             HTTPException: Missing proposal or broken references.
         """
         proposal = await self._require(proposal_id)
+        from_niche, to_niche, mechanic = await self._load_refs(proposal)
+        return proposal, from_niche, to_niche, mechanic
 
+    async def _load_refs(
+        self, proposal: Proposal
+    ) -> tuple[Niche, Niche, Mechanic]:
+        """Resolve the niche/mechanic entities a proposal references.
+
+        Args:
+            proposal: Fetched proposal record.
+
+        Returns:
+            (from_niche, to_niche, mechanic).
+
+        Raises:
+            HTTPException: Broken references.
+        """
         from_niche = await self._catalog_repo.get_niche(proposal.from_niche_id)
         to_niche = await self._catalog_repo.get_niche(proposal.to_niche_id)
         mechanic = await self._catalog_repo.get_mechanic(proposal.mechanic_id)
         if from_niche is None or to_niche is None or mechanic is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: proposal-references {proposal_id}")
-        return proposal, from_niche, to_niche, mechanic
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: proposal-references {proposal.id}")
+        return from_niche, to_niche, mechanic
+
+    def _is_creator(self, proposal: Proposal, creator_key: str | None) -> bool:
+        """Check a manage key against the card's stored hash.
+
+        Args:
+            proposal: Fetched proposal record.
+            creator_key: Raw manage key sent by the caller.
+
+        Returns:
+            True when the key matches the card's manage-key hash.
+        """
+        return bool(
+            creator_key
+            and proposal.manage_key_hash
+            and hmac.compare_digest(
+                proposal.manage_key_hash, self._manage_hash(creator_key)
+            )
+        )
 
     async def _resolve_inputs(
         self, body: ProposalCreate

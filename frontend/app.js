@@ -19,6 +19,15 @@ const api = {
     if (!r.ok) throw Object.assign(new Error("request failed"), { status: r.status });
     return r.json();
   },
+  async patch(path, body) {
+    const r = await fetch("/api/v1" + path, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw Object.assign(new Error("request failed"), { status: r.status });
+    return r.json();
+  },
   async upload(path, file) {
     const fd = new FormData();
     fd.append("file", file);
@@ -27,16 +36,21 @@ const api = {
   },
 };
 
-/* Пресеты оформления карточки предложения. */
+/* Пресеты оформления PDF (купон и приглашение). Каждая тема — палитра
+   целиком: фон страницы, акцент и карточка, не один перекрашенный блок. */
 const THEMES = [
-  { id: "choco", name: "Шоколад", color: "#271e14" },
-  { id: "graphite", name: "Графит", color: "#20242c" },
-  { id: "ivory", name: "Слоновая кость", color: "#f7f1e4" },
-  { id: "forest", name: "Лес", color: "#1e2a21" },
+  { id: "choco",    name: "Шоколад",        colors: ["#33200f", "#c98a3d", "#fdf4e3"] },
+  { id: "graphite", name: "Графит",         colors: ["#1c2029", "#48638f", "#eef2f8"] },
+  { id: "ivory",    name: "Слоновая кость", colors: ["#efe4cd", "#a9602a", "#fffdf6"] },
+  { id: "forest",   name: "Лес",            colors: ["#14251b", "#35714f", "#edf5ea"] },
 ];
 const FONTS = [
-  { id: "sans", name: "Гротеск" },
-  { id: "serif", name: "Антиква" },
+  { id: "sans",       name: "Гротеск" },
+  { id: "serif",      name: "Антиква" },
+  { id: "montserrat", name: "Montserrat" },
+  { id: "ptsans",     name: "PT Sans" },
+  { id: "ptserif",    name: "PT Serif" },
+  { id: "playfair",   name: "Playfair" },
 ];
 const FRAMES = [
   { id: "classic", name: "Классическая" },
@@ -573,36 +587,6 @@ const StepOffer = {
       </div>
 
       <div class="form-block">
-        <label>Оформление купона и карточки</label>
-        <div class="preset-row">
-          <span class="preset-label">Цвет</span>
-          <div class="theme-row">
-            <button v-for="t in THEMES" :key="t.id" type="button"
-                    class="theme-swatch" :class="{ sel: draft.theme === t.id }"
-                    :style="{ background: t.color }" :title="t.name"
-                    @click="draft.theme = t.id"></button>
-            <span class="field-hint" style="margin-left:8px">{{ THEMES.find(t => t.id === draft.theme).name }}</span>
-          </div>
-        </div>
-        <div class="preset-row">
-          <span class="preset-label">Шрифт</span>
-          <div class="pill-row">
-            <button v-for="f in FONTS" :key="f.id" type="button"
-                    class="opt-pill" :class="{ sel: draft.font === f.id }"
-                    @click="draft.font = f.id">{{ f.name }}</button>
-          </div>
-        </div>
-        <div class="preset-row">
-          <span class="preset-label">Рамка</span>
-          <div class="pill-row">
-            <button v-for="r in FRAMES" :key="r.id" type="button"
-                    class="opt-pill" :class="{ sel: draft.frame === r.id }"
-                    @click="draft.frame = r.id">{{ r.name }}</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="form-block">
         <label>Логотип (необязательно)</label>
         <input type="file" accept="image/png,image/jpeg,image/webp" @change="onLogo" class="file-input" />
         <div class="field-hint">png / jpeg / webp до 2 МБ — попадёт на карточку предложения</div>
@@ -650,15 +634,61 @@ const MethodPage = {
     </div>`,
 };
 
+/* Панель оформления PDF на странице предложения — только для создателя.
+   Палитра/шрифт/рамка влияют только на PDF-артефакты; веб-страница
+   остаётся в общем стиле приложения. Клик сохраняет выбор на бэке и
+   пересобирает превью. */
+const DesignPanel = {
+  props: ["card", "busy"],
+  emits: ["design"],
+  setup(props, { emit }) {
+    const pick = (key, value) => emit("design", { [key]: value });
+    return { pick, THEMES, FONTS, FRAMES };
+  },
+  template: `
+    <div class="form-block design-panel">
+      <label>Оформление PDF — купона и приглашения</label>
+      <div class="preset-row">
+        <span class="preset-label">Палитра</span>
+        <div class="theme-row">
+          <button v-for="t in THEMES" :key="t.id" type="button"
+                  class="theme-swatch" :class="{ sel: card.theme === t.id }"
+                  :style="{ background: 'linear-gradient(135deg, ' + t.colors[0] + ' 0 45%, ' + t.colors[1] + ' 45% 70%, ' + t.colors[2] + ' 70%)' }"
+                  :title="t.name" :disabled="busy"
+                  @click="pick('theme', t.id)"></button>
+          <span class="field-hint" style="margin-left:8px">{{ THEMES.find(t => t.id === card.theme).name }}</span>
+        </div>
+      </div>
+      <div class="preset-row">
+        <span class="preset-label">Шрифт</span>
+        <div class="pill-row">
+          <button v-for="f in FONTS" :key="f.id" type="button"
+                  class="opt-pill" :class="{ sel: card.font === f.id }" :disabled="busy"
+                  @click="pick('font', f.id)">{{ f.name }}</button>
+        </div>
+      </div>
+      <div class="preset-row">
+        <span class="preset-label">Рамка купона</span>
+        <div class="pill-row">
+          <button v-for="r in FRAMES" :key="r.id" type="button"
+                  class="opt-pill" :class="{ sel: card.frame === r.id }" :disabled="busy"
+                  @click="pick('frame', r.id)">{{ r.name }}</button>
+        </div>
+      </div>
+    </div>`,
+};
+
 /* ---------- Публичная страница предложения ---------- */
 const ProposalPage = {
-  components: { Loader, ErrBox, BackLink },
+  components: { Loader, ErrBox, BackLink, DesignPanel },
   props: ["id"],
   setup(props) {
     const card = ref(null);
     const logoBroken = ref(false);
     const error = ref("");
     const toast = ref("");
+    const designBusy = ref(false);
+    const designVer = ref(0);
     const load = async () => {
       card.value = null;
       error.value = "";
@@ -673,10 +703,11 @@ const ProposalPage = {
     watch(() => props.id, load);
     const link = computed(() => location.origin + "/#" + "/p/" + props.id);
     // Создателю кнопки ответа не показываем — отвечает только адресат.
-    const isCreator = computed(() => {
-      try { return !!localStorage.getItem("pf_creator_" + props.id); }
-      catch (e) { return false; }
-    });
+    const creatorKey = () => {
+      try { return localStorage.getItem("pf_creator_" + props.id); }
+      catch (e) { return null; }
+    };
+    const isCreator = computed(() => !!creatorKey());
     const preview = ref(null); // 'coupon' | 'invitation' | null
     const togglePreview = (kind) => { preview.value = preview.value === kind ? null : kind; };
     /* Кнопки «отправить приглашение» по найденным контактам партнёра:
@@ -716,10 +747,7 @@ const ProposalPage = {
     };
     const respond = async (action) => {
       try {
-        let creator_key = null;
-        try { creator_key = localStorage.getItem("pf_creator_" + props.id); }
-        catch (e) { /* private mode */ }
-        card.value = await api.post(`/proposals/${props.id}/respond`, { action, creator_key });
+        card.value = await api.post(`/proposals/${props.id}/respond`, { action, creator_key: creatorKey() });
         toast.value = action === "accept" ? "Ответ записан: вы приняли предложение" : "Ответ записан: предложение отклонено";
       } catch (e) {
         toast.value = e.status === 409
@@ -730,8 +758,33 @@ const ProposalPage = {
       }
       setTimeout(() => (toast.value = ""), 2600);
     };
-    const printPage = () => window.print();
-    return { card, logoBroken, error, toast, copy, link, respond, printPage, contactLinks, isCreator, preview, togglePreview };
+    /* Смена оформления: PATCH на бэке, затем превью PDF пересобирается
+       по новому URL (designVer в query сбрасывает кэш iframe). */
+    const applyDesign = async (patch) => {
+      if (designBusy.value || !card.value) return;
+      designBusy.value = true;
+      try {
+        card.value = await api.patch(`/proposals/${props.id}`, {
+          creator_key: creatorKey(),
+          theme: card.value.theme,
+          font: card.value.font,
+          frame: card.value.frame,
+          ...patch,
+        });
+        designVer.value += 1;
+      } catch (e) {
+        toast.value = "Не удалось сохранить оформление";
+        setTimeout(() => (toast.value = ""), 2600);
+      } finally {
+        designBusy.value = false;
+      }
+    };
+    const pdfUrl = (kind) =>
+      `/api/v1/proposals/${props.id}/${kind === "coupon" ? "download" : "invitation"}` +
+      `?inline=1&v=${designVer.value}`;
+    return { card, logoBroken, error, toast, copy, link, respond, contactLinks,
+             isCreator, preview, togglePreview, applyDesign, designBusy,
+             designVer, pdfUrl };
   },
   template: `
     <div class="shell">
@@ -740,7 +793,7 @@ const ProposalPage = {
       <err-box :msg="error" />
       <loader v-if="!card && !error" />
       <template v-if="card">
-        <div class="themed" :data-theme="card.theme">
+        <div class="themed">
           <div class="proposal-hero">
             <img v-if="card.has_logo && !logoBroken" class="logo" :src="'/api/v1/proposals/' + card.id + '/logo'" alt="логотип" @error="logoBroken = true" />
             <h1>{{ card.from_niche }} ↔ {{ card.to_niche }}</h1>
@@ -757,7 +810,7 @@ const ProposalPage = {
             <div class="meta-row">
               <span v-if="card.author_name">От: {{ card.author_name }}<template v-if="card.from_business_name">, {{ card.from_business_name }}</template></span>
               <span v-if="card.contact_text">{{ card.contact_text }}</span>
-              <span>Просмотров: {{ card.views }}</span>
+              <span v-if="isCreator">Просмотров: {{ card.views }}</span>
             </div>
           </div>
 
@@ -770,40 +823,38 @@ const ProposalPage = {
           </div>
           <div class="respond" v-else-if="card.status === 'pending' && isCreator">
             <p class="respond-hint">Это ваша карточка — отправьте ссылку адресату.
-              Кнопки ответа видит только он.</p>
+              Кнопки ответа видит только он. Здесь появится его ответ.</p>
           </div>
           <div class="status-badge" :class="card.status" v-else>
             {{ card.status === 'accepted' ? '✓ Партнёр принял предложение' : 'Партнёр отклонил предложение' }}
           </div>
 
-          <div class="share-tools">
-            <img class="qr" :src="'/api/v1/proposals/' + card.id + '/qr.png'" alt="QR на предложение" />
-            <div class="share-tools-btns">
-              <button class="btn" @click="copy">Скопировать текст и ссылку</button>
-              <div class="pdf-line">
-                <a class="btn ghost" :href="'/api/v1/proposals/' + card.id + '/download'" target="_blank">Купон для клиентов (PDF)</a>
-                <button class="preview-link" @click="togglePreview('coupon')">{{ preview === 'coupon' ? 'скрыть' : 'посмотреть' }}</button>
+          <template v-if="isCreator">
+            <design-panel :card="card" :busy="designBusy" @design="applyDesign" />
+
+            <div class="share-tools">
+              <img class="qr" :src="'/api/v1/proposals/' + card.id + '/qr.png'" alt="QR на предложение" />
+              <div class="share-tools-btns">
+                <button class="btn" @click="copy">Скопировать текст и ссылку</button>
+                <div class="pdf-line">
+                  <a class="btn ghost" :href="'/api/v1/proposals/' + card.id + '/download?v=' + designVer" target="_blank">Купон для клиентов (PDF)</a>
+                  <button class="preview-link" @click="togglePreview('coupon')">{{ preview === 'coupon' ? 'скрыть' : 'посмотреть' }}</button>
+                </div>
+                <div class="pdf-line">
+                  <a class="btn ghost" :href="'/api/v1/proposals/' + card.id + '/invitation?v=' + designVer" target="_blank">Приглашение партнёру (PDF)</a>
+                  <button class="preview-link" @click="togglePreview('invitation')">{{ preview === 'invitation' ? 'скрыть' : 'посмотреть' }}</button>
+                </div>
               </div>
-              <div class="pdf-line">
-                <a class="btn ghost" :href="'/api/v1/proposals/' + card.id + '/invitation'" target="_blank">Приглашение партнёру (PDF)</a>
-                <button class="preview-link" @click="togglePreview('invitation')">{{ preview === 'invitation' ? 'скрыть' : 'посмотреть' }}</button>
-              </div>
-              <button class="btn ghost" @click="printPage">Печать</button>
             </div>
-          </div>
-          <div class="pdf-preview" v-if="preview">
-            <iframe :src="'/api/v1/proposals/' + card.id + (preview === 'coupon' ? '/download' : '/invitation') + '?inline=1'"></iframe>
-          </div>
-          <div class="send-contacts" v-if="contactLinks.length">
-            <span class="send-hint">Открытые контакты партнёра — отправьте сразу:</span>
-            <a v-for="c in contactLinks" :key="c.href" class="contact-chip"
-               :href="c.href" target="_blank" rel="noopener">{{ c.label }}</a>
-          </div>
-        </div>
-        <div class="viral-cta">
-          <h2>Хотите такое же предложение для своего бизнеса?</h2>
-          <p>Подберите партнёра рядом и соберите письмо за 5 минут — бесплатно.</p>
-          <a class="btn" href="#/">Собрать своё →</a>
+            <div class="pdf-preview" v-if="preview">
+              <iframe :src="pdfUrl(preview)" :key="preview + designVer"></iframe>
+            </div>
+            <div class="send-contacts" v-if="contactLinks.length">
+              <span class="send-hint">Открытые контакты партнёра — отправьте сразу:</span>
+              <a v-for="c in contactLinks" :key="c.href" class="contact-chip"
+                 :href="c.href" target="_blank" rel="noopener">{{ c.label }}</a>
+            </div>
+          </template>
         </div>
       </template>
       <div class="toast" v-if="toast">{{ toast }}</div>
