@@ -3,8 +3,8 @@
 import httpx
 import pytest
 from app.core.settings import NICHE_GEOAPIFY_CATEGORIES, NICHE_OSM_TAGS
-from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.geo.chain_client import GeoClientChain
+from app.infrastructure.geo.exceptions import GeoProviderError
 
 from tests.helpers.doubles import FakeGeoClient
 from tests.helpers.geoapify import (
@@ -31,7 +31,7 @@ async def test_find_places_maps_categories_and_elements() -> None:
 async def test_find_places_unknown_tag_raises_before_request() -> None:
     """A tag with no category mapping raises without touching the API."""
     client = geoapify_client(lambda _r: httpx.Response(500))
-    with pytest.raises(ExternalServiceError):
+    with pytest.raises(GeoProviderError):
         await client.find_places(55.0, 37.0, [("no_such", "tag")], 100)
 
 
@@ -66,14 +66,14 @@ async def test_geocode_hit_without_geometry_is_provider_error() -> None:
         )
 
     client = geoapify_client(handler)
-    with pytest.raises(ExternalServiceError):
+    with pytest.raises(GeoProviderError):
         await client.geocode("Тверская 1")
 
 
 async def test_lookup_addresses_hands_off_to_next_provider() -> None:
     """OSM-id lookup is unsupported — the chain falls through to OSM."""
     client = geoapify_client(lambda _r: httpx.Response(200))
-    with pytest.raises(ExternalServiceError):
+    with pytest.raises(GeoProviderError):
         await client.lookup_addresses(["N1"])
 
 

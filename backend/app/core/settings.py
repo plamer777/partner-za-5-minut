@@ -4,6 +4,7 @@ Fields are UPPER_CASE constants; the module-level `settings` instance is the
 single importable source of configuration — import it where needed.
 """
 
+import re
 from pathlib import Path
 
 from pydantic import AliasChoices, Field
@@ -87,6 +88,14 @@ GEOAPIFY_SUBDIVIDE_DEPTH = 4
 # used by the POI adjacency bounding-box prefilter.
 LAT_DEGREES_PER_M = 1 / 111_320
 
+# Redis key namespace for the geo response cache — keeps provider blobs
+# separate from Celery's own keys on the shared instance.
+GEO_CACHE_KEY_PREFIX = "geo:"
+
+# Credential query params httpx would otherwise print in request logs —
+# the log filter masks `name=***` before emission.
+LOG_SECRET_PARAM_RE = re.compile(r"(apiKey|api_key|access_token)=[\w\-]+")
+
 # Fallback pitch when a pair has no template of its own.
 DEFAULT_PITCH_TEMPLATE = (
     "Здравствуйте! Я {author}, у меня {from_niche}{from_business} по соседству с вами. "
@@ -125,7 +134,7 @@ class Settings(BaseSettings):
     FRONTEND_DIR: str = str(REPO_ROOT / "frontend")
 
     # OpenStreetMap: Nominatim and Overpass are rate-limited public APIs,
-    # so every response is cached in geo_cache.
+    # so every response is cached in Redis.
     OSM_NOMINATIM_URL: str = "https://nominatim.openstreetmap.org/search"
     # Overpass mirrors are queried in parallel — first success wins,
     # so dead instances never slow the request down. Only planet-wide
@@ -148,6 +157,10 @@ class Settings(BaseSettings):
     OVERPASS_BULK_TIMEOUT_S: int = 120
     OVERPASS_BULK_HTTP_TIMEOUT_S: int = 150
     GEO_CACHE_TTL_DAYS: int = 30
+    # Stale window: after the fresh TTL an entry only serves the degraded
+    # fallback (providers down), then Redis evicts the key entirely —
+    # bounded retention, no sweeper needed.
+    GEO_CACHE_STALE_TTL_DAYS: int = 60
     NEARBY_RADIUS_M: int = 700
     NEARBY_LIMIT: int = 10
     # Address autocomplete candidates per keystroke batch.

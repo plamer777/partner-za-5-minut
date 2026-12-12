@@ -1,9 +1,12 @@
 """Composition root: the single place where app objects are created."""
 
+import redis.asyncio as redis
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.log_filters import install_secret_redaction
 from app.core.settings import Settings, settings
+from app.infrastructure.cache import GeoCacheStore, RedisGeoCache
 from app.infrastructure.geo.chain_client import GeoClientChain
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.geo.geoapify_client import GeoapifyClient
@@ -11,7 +14,6 @@ from app.infrastructure.geo.osm_client import OsmClient
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
-    GeoCacheRepository,
     PoiRepository,
     ProposalRepository,
 )
@@ -37,6 +39,7 @@ class Container:
         config: Settings | None = None,
         geo_client: GeoSearchClient | None = None,
         storage: ObjectStorage | None = None,
+        cache: GeoCacheStore | None = None,
     ) -> None:
         """Wire infrastructure; nothing expensive happens here yet.
 
@@ -44,8 +47,11 @@ class Container:
             config: Settings for wiring; without it the shared `settings`.
             geo_client: Geo client override; without it — OsmClient.
             storage: Object storage override; without it — MinioStorage.
+            cache: Response cache override; without it — RedisGeoCache
+                on the shared broker connection.
         """
         self._settings = config or settings
+        install_secret_redaction()
         self.engine = create_async_engine(
             self._settings.database_url,
             pool_pre_ping=self._settings.DB_POOL_PRE_PING,
@@ -55,6 +61,15 @@ class Container:
         )
         self.geo_client: GeoSearchClient = geo_client or self._build_geo_chain()
         self.storage: ObjectStorage = storage or MinioStorage(self._settings)
+        if cache is not None:
+            self.cache: GeoCacheStore = cache
+        else:
+            self.cache = RedisGeoCache(
+                self._settings,
+                redis.Redis.from_url(
+                    self._settings.REDIS_URL, decode_responses=True
+                ),
+            )
         self.renderers = ProposalRenderers(
             pitch=PitchRenderer(),
             coupon=CouponRenderer(self._settings, QrRenderer()),
@@ -130,7 +145,7 @@ class Container:
             self._settings,
             self.geo_client,
             CatalogRepository(session),
-            GeoCacheRepository(session),
+            self.cache,
             PoiRepository(session),
         )
 
@@ -172,4 +187,5 @@ class Container:
         """Release external clients and the engine."""
         await self.geo_client.aclose()
         await self.storage.aclose()
+        await self.cache.aclose()
         await self.engine.dispose()

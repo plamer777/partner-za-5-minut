@@ -3,8 +3,8 @@
 from collections.abc import Awaitable, Callable
 from typing import TypeVar, cast
 
-from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.geo.exceptions import GeoProviderError
 
 T = TypeVar("T")
 
@@ -13,7 +13,7 @@ class GeoClientChain(GeoSearchClient):
     """Delegate to the first provider that answers; failures fall through.
 
     Each method tries clients in order: the first non-empty result wins.
-    An ExternalServiceError hands the call to the next provider — and so
+    An GeoProviderError hands the call to the next provider — and so
     does an empty answer, because a provider's category coverage can
     silently miss what another provider would find (e.g. Geoapify has no
     craft=builder category, Nominatim knows addresses Geoapify misses).
@@ -39,7 +39,7 @@ class GeoClientChain(GeoSearchClient):
             dict (lat, lon, display) or None on a provider miss.
 
         Raises:
-            ExternalServiceError: Every provider failed.
+            GeoProviderError: Every provider failed.
         """
         return await self._call(lambda c: c.geocode(address))
 
@@ -54,7 +54,7 @@ class GeoClientChain(GeoSearchClient):
             Candidate dicts (lat, lon, display).
 
         Raises:
-            ExternalServiceError: Every provider failed.
+            GeoProviderError: Every provider failed.
         """
         return await self._call(lambda c: c.suggest(query, limit))
 
@@ -77,7 +77,7 @@ class GeoClientChain(GeoSearchClient):
             Raw elements with tags and coordinates.
 
         Raises:
-            ExternalServiceError: Every provider failed.
+            GeoProviderError: Every provider failed.
         """
         return await self._call(
             lambda c: c.find_places(lat, lon, tags, radius_m)
@@ -96,7 +96,7 @@ class GeoClientChain(GeoSearchClient):
             Normalised elements {lat, lon, osm_id, name, tags}.
 
         Raises:
-            ExternalServiceError: Every provider failed.
+            GeoProviderError: Every provider failed.
         """
         return await self._call(lambda c: c.fetch_pois(bbox, tags))
 
@@ -110,7 +110,7 @@ class GeoClientChain(GeoSearchClient):
             osm_id -> "street, number"; empty on no support anywhere.
 
         Raises:
-            ExternalServiceError: Every provider failed.
+            GeoProviderError: Every provider failed.
         """
         if not osm_ids:
             return {}
@@ -129,7 +129,7 @@ class GeoClientChain(GeoSearchClient):
             every provider answers empty.
 
         Raises:
-            ExternalServiceError: Every client raised.
+            GeoProviderError: Every client raised.
         """
         last_error: Exception | None = None
         empty_seen = False
@@ -137,7 +137,7 @@ class GeoClientChain(GeoSearchClient):
         for client in self._clients:
             try:
                 result = await invoke(client)
-            except ExternalServiceError as exc:
+            except GeoProviderError as exc:
                 last_error = exc
                 continue
 
@@ -150,7 +150,7 @@ class GeoClientChain(GeoSearchClient):
         # geocode's legitimate None must not collapse into a raise.
         if empty_seen:
             return cast(T, last_empty)
-        raise ExternalServiceError("GeoChain", last_error)
+        raise GeoProviderError("GeoChain", last_error)
 
     async def aclose(self) -> None:
         """Release every underlying client."""

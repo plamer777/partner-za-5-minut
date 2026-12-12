@@ -2,7 +2,7 @@
 
 The public OSM endpoints are heavily rate-limited (Nominatim allows 1 rps
 with a User-Agent), so the client stays thin: caching lives one level up,
-in NearbyService via GeoCacheRepository. Overpass degrades frequently —
+in NearbyService via GeoCacheStore. Overpass degrades frequently —
 its instances are raced in parallel, the first success wins.
 """
 
@@ -11,8 +11,8 @@ import asyncio
 import httpx
 
 from app.core.settings import Settings
-from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.geo.exceptions import GeoProviderError
 
 
 class OsmClient(GeoSearchClient):
@@ -44,7 +44,7 @@ class OsmClient(GeoSearchClient):
             dict (lat, lon, display) or None when the address misses.
 
         Raises:
-            ExternalServiceError: Geocoder unreachable or erroring.
+            GeoProviderError: Geocoder unreachable or erroring.
         """
         params = {
             "q": address,
@@ -57,14 +57,14 @@ class OsmClient(GeoSearchClient):
             resp.raise_for_status()
             results = resp.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ExternalServiceError("Nominatim", exc) from exc
+            raise GeoProviderError("Nominatim", exc) from exc
 
         if not results:
             return None
 
         hit = results[0]
         if not hit.get("lat") or not hit.get("lon"):
-            raise ExternalServiceError("Nominatim", "malformed geocode hit")
+            raise GeoProviderError("Nominatim", "malformed geocode hit")
         return {
             "lat": float(hit["lat"]),
             "lon": float(hit["lon"]),
@@ -82,7 +82,7 @@ class OsmClient(GeoSearchClient):
             [{lat, lon, display}] ordered by Nominatim relevance.
 
         Raises:
-            ExternalServiceError: Geocoder unreachable or erroring.
+            GeoProviderError: Geocoder unreachable or erroring.
         """
         params = {
             "q": query,
@@ -98,7 +98,7 @@ class OsmClient(GeoSearchClient):
             resp.raise_for_status()
             results = resp.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ExternalServiceError("Nominatim", exc) from exc
+            raise GeoProviderError("Nominatim", exc) from exc
 
         return [
             {
@@ -129,7 +129,7 @@ class OsmClient(GeoSearchClient):
             Overpass elements with tags and coordinates.
 
         Raises:
-            ExternalServiceError: Every Overpass mirror failed.
+            GeoProviderError: Every Overpass mirror failed.
         """
         selectors = "".join(
             f'nwr(around:{radius_m},{lat},{lon})["{k}"="{v}"];' for k, v in tags
@@ -155,7 +155,7 @@ class OsmClient(GeoSearchClient):
             Normalised elements {lat, lon, osm_id, name, tags}.
 
         Raises:
-            ExternalServiceError: Every Overpass mirror failed.
+            GeoProviderError: Every Overpass mirror failed.
         """
         south, west, north, east = bbox
         selectors = "".join(
@@ -212,7 +212,7 @@ class OsmClient(GeoSearchClient):
             Raw Overpass elements of the first working mirror.
 
         Raises:
-            ExternalServiceError: Every mirror failed.
+            GeoProviderError: Every mirror failed.
         """
         # The query's own timeout needs an HTTP timeout just as
         # generous, otherwise httpx cancels a working mirror.
@@ -224,9 +224,9 @@ class OsmClient(GeoSearchClient):
                     query,
                     self._config.OVERPASS_BULK_HTTP_TIMEOUT_S,
                 )
-            except ExternalServiceError as exc:
+            except GeoProviderError as exc:
                 last_error = exc
-        raise ExternalServiceError("Overpass", last_error)
+        raise GeoProviderError("Overpass", last_error)
 
     async def _race_overpass(self, query: str, http_timeout_s: float) -> list[dict]:
         """Race the same query across all mirrors — first success wins.
@@ -239,7 +239,7 @@ class OsmClient(GeoSearchClient):
             Raw Overpass elements of the first answering mirror.
 
         Raises:
-            ExternalServiceError: Every mirror failed.
+            GeoProviderError: Every mirror failed.
         """
         # Mirrors degrade independently — race them and take the first
         # success instead of waiting out every dead instance in order.
@@ -253,15 +253,15 @@ class OsmClient(GeoSearchClient):
             for future in asyncio.as_completed(tasks):
                 try:
                     return await future
-                except ExternalServiceError as exc:
+                except GeoProviderError as exc:
                     last_error = exc
         finally:
             for task in tasks:
                 task.cancel()
 
-        if isinstance(last_error, ExternalServiceError):
+        if isinstance(last_error, GeoProviderError):
             raise last_error
-        raise ExternalServiceError("Overpass", last_error)
+        raise GeoProviderError("Overpass", last_error)
 
     async def _query_overpass(
         self, base_url: str, query: str, http_timeout_s: float
@@ -280,7 +280,7 @@ class OsmClient(GeoSearchClient):
             Raw Overpass elements.
 
         Raises:
-            ExternalServiceError: HTTP/parse failure or an error payload.
+            GeoProviderError: HTTP/parse failure or an error payload.
         """
         try:
             resp = await self._http.post(
@@ -289,10 +289,10 @@ class OsmClient(GeoSearchClient):
             resp.raise_for_status()
             payload = resp.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ExternalServiceError("Overpass", exc) from exc
+            raise GeoProviderError("Overpass", exc) from exc
 
         if "error" in payload:
-            raise ExternalServiceError("Overpass", payload["error"])
+            raise GeoProviderError("Overpass", payload["error"])
         return payload.get("elements", [])
 
     async def lookup_addresses(self, osm_ids: list[str]) -> dict[str, str]:
@@ -305,7 +305,7 @@ class OsmClient(GeoSearchClient):
             osm_id -> "street, number" (or bare street).
 
         Raises:
-            ExternalServiceError: Nominatim unreachable or erroring.
+            GeoProviderError: Nominatim unreachable or erroring.
         """
         if not osm_ids:
             return {}
@@ -323,7 +323,7 @@ class OsmClient(GeoSearchClient):
             resp.raise_for_status()
             results = resp.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ExternalServiceError("Nominatim", exc) from exc
+            raise GeoProviderError("Nominatim", exc) from exc
 
         addresses: dict[str, str] = {}
         for hit in results:

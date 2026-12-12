@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 from app.core.settings import NICHE_OSM_TAGS, Settings
 from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.geo.exceptions import GeoProviderError
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
@@ -214,7 +215,7 @@ class ColocationService:
                 return await self._geo_client.fetch_pois(
                     bbox, NICHE_OSM_TAGS[slug]
                 )
-            except ExternalServiceError as exc:
+            except GeoProviderError as exc:
                 last_error = exc
                 if attempt < attempts - 1:
                     await asyncio.sleep(self._config.COLOCATION_RETRY_PAUSE_S)

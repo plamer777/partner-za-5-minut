@@ -1,7 +1,7 @@
 """Tests for the /nearby endpoint: geo boundary is a scripted fake."""
 
 import httpx
-from app.domain.exceptions import ExternalServiceError
+from app.infrastructure.geo.exceptions import GeoProviderError
 from app.infrastructure.persistence.repositories import PoiRepository
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
@@ -46,7 +46,7 @@ async def test_geocoder_failure_maps_to_502(
     fake_geo: FakeGeoClient,
 ) -> None:
     """External geocoder outage maps to 502, not 500."""
-    fake_geo.geocode_error = ExternalServiceError("Nominatim", "down")
+    fake_geo.geocode_error = GeoProviderError("Nominatim", "down")
 
     response = await http_client.get(
         "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}
@@ -60,7 +60,7 @@ async def test_overpass_failure_maps_to_502(
 ) -> None:
     """Nearby-search outage maps to 502."""
     fake_geo.geocode_result = geocode_result(CENTER_LAT, CENTER_LON, "Москва")
-    fake_geo.places_error = ExternalServiceError("Overpass", "all mirrors down")
+    fake_geo.places_error = GeoProviderError("Overpass", "all mirrors down")
 
     response = await http_client.get(
         "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}
@@ -132,7 +132,7 @@ async def test_lookup_failure_degrades_to_missing_addresses(
     fake_geo.places_result = [
         osm_place("Кофейня", 55.756, 37.617, element_id=5, amenity="cafe")
     ]
-    fake_geo.lookup_error = ExternalServiceError("Nominatim", "down")
+    fake_geo.lookup_error = GeoProviderError("Nominatim", "down")
 
     response = await http_client.get(
         "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}

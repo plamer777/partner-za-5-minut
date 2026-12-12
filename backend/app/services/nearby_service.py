@@ -1,15 +1,19 @@
 """Use case: real partner businesses near the user's address."""
 
+import logging
 import math
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from app.core.settings import NICHE_OSM_TAGS, OSM_CONTACT_TAGS, Settings
 from app.domain.exceptions import ExternalServiceError, NotFoundError
+from app.infrastructure.cache.client import GeoCacheStore
+from app.infrastructure.cache.exceptions import CacheError
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.geo.exceptions import GeoProviderError
 from app.infrastructure.persistence.models import NichePoi
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
-    GeoCacheRepository,
     PoiRepository,
 )
 from app.schemas.nearby import (
@@ -22,6 +26,8 @@ from app.schemas.nearby import (
 # OSM tag aliases carrying each public contact channel live in settings
 # (OSM_CONTACT_TAGS) — constants belong in one approved module.
 
+logger = logging.getLogger(__name__)
+
 
 class NearbyService:
     """Geocode, search nearby, drop unnamed, sort by distance."""
@@ -31,7 +37,7 @@ class NearbyService:
         config: Settings,
         geo_client: GeoSearchClient,
         catalog_repo: CatalogRepository,
-        geo_cache_repo: GeoCacheRepository,
+        geo_cache: GeoCacheStore,
         poi_repo: PoiRepository,
     ) -> None:
         """Wire settings, geo client and persistence.
@@ -40,14 +46,14 @@ class NearbyService:
             config: Settings (radius, limit, cache TTL).
             geo_client: External geo provider client.
             catalog_repo: Niche catalog repository.
-            geo_cache_repo: Cache of external API responses.
+            geo_cache: Response cache of external API calls (Redis).
             poi_repo: Locally stored POIs (nightly download) — the
                 fast path inside covered cities.
         """
         self._config = config
         self._geo_client = geo_client
         self._catalog_repo = catalog_repo
-        self._geo_cache_repo = geo_cache_repo
+        self._geo_cache = geo_cache
         self._poi_repo = poi_repo
 
     async def suggest_addresses(self, query: str) -> SuggestOut:
@@ -60,17 +66,20 @@ class NearbyService:
             Ordered candidates, empty list on no match.
         """
         cache_key = "sug:" + query.strip().lower()
-        cached = await self._geo_cache_repo.get_payload(cache_key)
+        cached = await self._cache_get(cache_key)
         if cached is not None:
             return SuggestOut(
                 query=query,
                 suggestions=[AddressSuggestion(**hit) for hit in cached],
             )
 
-        hits = await self._geo_client.suggest(
-            query, self._config.OSM_SUGGEST_LIMIT
-        )
-        await self._geo_cache_repo.put_payload(cache_key, hits)
+        try:
+            hits = await self._geo_client.suggest(
+                query, self._config.OSM_SUGGEST_LIMIT
+            )
+        except GeoProviderError as exc:
+            raise ExternalServiceError("geo", exc) from exc
+        await self._cache_put(cache_key, hits)
         return SuggestOut(
             query=query,
             suggestions=[AddressSuggestion(**hit) for hit in hits],
@@ -262,13 +271,16 @@ class NearbyService:
             dict (lat, lon, display) or None on geocoder miss.
         """
         cache_key = "geo:" + address.strip().lower()
-        cached = await self._geo_cache_repo.get_payload(cache_key)
+        cached = await self._cache_get(cache_key)
         if cached is not None:
             return cached or None
 
-        geo = await self._geo_client.geocode(address)
+        try:
+            geo = await self._geo_client.geocode(address)
+        except GeoProviderError as exc:
+            raise ExternalServiceError("geo", exc) from exc
         # Misses are cached too (empty-dict sentinel) to spare the API.
-        await self._geo_cache_repo.put_payload(cache_key, geo or {})
+        await self._cache_put(cache_key, geo or {})
         return geo
 
     async def _overpass_cached(
@@ -292,7 +304,7 @@ class NearbyService:
         grid_lat, grid_lon = round(lat, 3), round(lon, 3)
         cache_key = f"ovp:{niche_slug}:{grid_lat}:{grid_lon}:{self._config.NEARBY_RADIUS_M}"
 
-        cached = await self._geo_cache_repo.get_payload(cache_key)
+        cached = await self._cache_get(cache_key)
         if cached is not None:
             return cached
 
@@ -300,14 +312,14 @@ class NearbyService:
             elements = await self._geo_client.find_places(
                 lat, lon, tags, self._config.NEARBY_RADIUS_M
             )
-        except ExternalServiceError:
+        except GeoProviderError as exc:
             # All mirrors are down — an aged answer beats an error page.
-            stale = await self._geo_cache_repo.get_payload_stale(cache_key)
+            stale = await self._cache_get_stale(cache_key)
             if stale is not None:
                 return stale
-            raise
+            raise ExternalServiceError("geo", exc) from exc
 
-        await self._geo_cache_repo.put_payload(cache_key, elements)
+        await self._cache_put(cache_key, elements)
         return elements
 
     async def _lookup_cached(self, osm_ids: list[str]) -> dict[str, str]:
@@ -320,17 +332,17 @@ class NearbyService:
             osm_id -> short address for resolvable objects.
         """
         cache_key = "addr:" + ",".join(sorted(osm_ids))
-        cached = await self._geo_cache_repo.get_payload(cache_key)
+        cached = await self._cache_get(cache_key)
         if cached is not None:
             return cached
 
         try:
             found = await self._geo_client.lookup_addresses(osm_ids)
-        except ExternalServiceError:
+        except GeoProviderError:
             # Addresses are an enhancement: a lookup outage must not
             # fail the whole nearby search.
             return {}
-        await self._geo_cache_repo.put_payload(cache_key, found)
+        await self._cache_put(cache_key, found)
         return found
 
     async def _enrich_addresses(
@@ -361,6 +373,48 @@ class NearbyService:
             )
             for osm_id, place in places
         ]
+
+    async def _cache_get(self, cache_key: str) -> Any | None:
+        """Read a fresh cache entry; a cache outage is a plain miss.
+
+        Args:
+            cache_key: Normalized request key.
+
+        Returns:
+            Cached payload or None on miss or cache outage.
+        """
+        try:
+            return await self._geo_cache.get_payload(cache_key)
+        except CacheError:
+            logger.warning("geo cache read failed, treating as miss")
+            return None
+
+    async def _cache_get_stale(self, cache_key: str) -> Any | None:
+        """Read an aged entry for degraded mode; outage means no fallback.
+
+        Args:
+            cache_key: Normalized request key.
+
+        Returns:
+            Cached payload or None on miss or cache outage.
+        """
+        try:
+            return await self._geo_cache.get_payload_stale(cache_key)
+        except CacheError:
+            logger.warning("geo cache stale read failed")
+            return None
+
+    async def _cache_put(self, cache_key: str, payload: Any) -> None:
+        """Best-effort cache write — a failed store never fails a request.
+
+        Args:
+            cache_key: Normalized request key.
+            payload: Provider response to cache.
+        """
+        try:
+            await self._geo_cache.put_payload(cache_key, payload)
+        except CacheError:
+            logger.warning("geo cache write failed")
 
     def _to_places(
         self,

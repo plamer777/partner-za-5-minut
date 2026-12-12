@@ -4,6 +4,7 @@ from sqlalchemy import update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domain.proposal_status import ProposalStatus
+from app.infrastructure.persistence.exceptions import commit_or_raise
 from app.infrastructure.persistence.models import Proposal, utcnow
 
 
@@ -28,7 +29,7 @@ class ProposalRepository:
             The record after commit with assigned fields.
         """
         self._session.add(proposal)
-        await self._session.commit()
+        await commit_or_raise(self._session, "Proposal")
         await self._session.refresh(proposal)
         return proposal
 
@@ -44,17 +45,23 @@ class ProposalRepository:
         return await self._session.get(Proposal, proposal_id)
 
     async def register_view(self, proposal: Proposal) -> Proposal:
-        """Increment the view counter of a proposal.
+        """Increment the view counter of a proposal — atomically.
+
+        A read-modify-write in Python loses concurrent increments;
+        `views = views + 1` inside UPDATE serialises them in the row.
 
         Args:
             proposal: Fetched proposal record.
 
         Returns:
-            The record with the updated counter.
+            The record refreshed with the current counter.
         """
-        proposal.views += 1
-        self._session.add(proposal)
-        await self._session.commit()
+        await self._session.exec(
+            update(Proposal)
+            .where(Proposal.id == proposal.id)
+            .values(views=Proposal.views + 1)
+        )
+        await commit_or_raise(self._session, "Proposal")
         await self._session.refresh(proposal)
         return proposal
 
@@ -80,5 +87,5 @@ class ProposalRepository:
             .values(status=status, responded_at=utcnow())
             .returning(Proposal)  # type: ignore[arg-type]
         )
-        await self._session.commit()
+        await commit_or_raise(self._session, "Proposal")
         return result.first()

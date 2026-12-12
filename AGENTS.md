@@ -56,10 +56,13 @@ uv run quality-gate all                # полный прогон перед з
   + `GeoClientChain` (ordered failover; собирается в Container)
 - `backend/app/infrastructure/storage` — `StorageClient` (ABC) +
   `MinioStorage` (S3: RustFS в compose); sync SDK → `asyncio.to_thread`
+- `backend/app/infrastructure/cache` — `GeoCacheStore` (ABC) +
+  `RedisGeoCache` (тот же Redis, что и брокер Celery); кэш ответов
+  провайдеров, раньше таблица geo_cache
 - `backend/app/core/settings.py` — единый модуль настроек и констант
 - `backend/app/core/container.py` — `Container`, композиционный корень
-- `backend/app/domain` — доменные исключения (наследуют `HTTPException`),
-  доменные enum (`proposal_status.py`)
+- `backend/app/domain` — доменные исключения (`DomainError` + наследники
+  с `status_code`/`detail`), доменные enum (`proposal_status.py`)
 - `backend/app/schemas` — Pydantic DTO запросов/ответов
 - `backend/migrations` — Alembic (async, asyncpg); `backend/main.py` — вход
 - `backend/tests` — зеркалит `backend/app/`; `fixtures/` и `helpers/` — пакеты
@@ -90,10 +93,13 @@ uv run quality-gate all                # полный прогон перед з
   а не блокировка цикла.
 - API-слой тонкий: endpoint → service → repository. Бизнес-правила —
   в services, SQL — в repositories.
-- Ошибки — доменные исключения, наследующие `fastapi.HTTPException`
+- Ошибки слоят по границам. Инфраструктура кидает свои типы без HTTP:
+  `GeoProviderError` (geo), `StorageError`/`StorageObjectMissing` (S3),
+  `PersistenceError` (БД, commit оборачивается `commit_or_raise`),
+  `CacheError` (Redis). Сервисы переводят их в доменные `DomainError`
   (`NotFoundError`→404, `ConflictError`→409, `ValidationError`→422,
-  `ExternalServiceError`→502): стандартный обработчик FastAPI отдаёт код
-  сам, catch-all в `main.py` закрывает 500.
+  `ExternalServiceError`→502) — обычные классы с `status_code`/`detail`,
+  хендлер в `main.py` рендерит ответ, catch-all закрывает 500.
 - Гонки на записи решаются в БД, не в коде: first-write-wins — условный
   `UPDATE ... WHERE status = pending` (`set_status_if_pending`), не
   «прочитал → проверил → записал».

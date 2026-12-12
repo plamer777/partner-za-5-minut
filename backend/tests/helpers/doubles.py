@@ -4,9 +4,12 @@ The double holds the `GeoSearchClient` contract: every call is recorded,
 the answer is scripted inside the test, failures are injected as errors.
 """
 
-from app.domain.exceptions import ExternalServiceError
+from typing import Any
+
+from app.infrastructure.cache.client import GeoCacheStore
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.storage.client import ObjectStorage
+from app.infrastructure.storage.exceptions import StorageObjectMissing
 
 
 class FakeGeoClient(GeoSearchClient):
@@ -134,6 +137,54 @@ class FakeGeoClient(GeoSearchClient):
         self.closed = True
 
 
+class MemoryGeoCache(GeoCacheStore):
+    """In-memory response cache: same contract, no Redis needed.
+
+    Fresh/stale reads both hit the dict — test TTL behaviour is exercised
+    through the service layer, not the double.
+    """
+
+    def __init__(self) -> None:
+        """Start with an empty store."""
+        self.entries: dict[str, Any] = {}
+        self.closed = False
+
+    async def get_payload(self, cache_key: str) -> Any | None:
+        """Return the stored payload or None.
+
+        Args:
+            cache_key: Normalized request key.
+
+        Returns:
+            Stored payload.
+        """
+        return self.entries.get(cache_key)
+
+    async def get_payload_stale(self, cache_key: str) -> Any | None:
+        """Return the stored payload regardless of age.
+
+        Args:
+            cache_key: Normalized request key.
+
+        Returns:
+            Stored payload.
+        """
+        return self.entries.get(cache_key)
+
+    async def put_payload(self, cache_key: str, payload: Any) -> None:
+        """Store the payload under the key.
+
+        Args:
+            cache_key: Normalized request key.
+            payload: Payload to remember.
+        """
+        self.entries[cache_key] = payload
+
+    async def aclose(self) -> None:
+        """Record that the cache was closed."""
+        self.closed = True
+
+
 class FakeStorage(ObjectStorage):
     """In-memory object storage: records puts, serves gets from a dict."""
 
@@ -167,10 +218,10 @@ class FakeStorage(ObjectStorage):
             (payload, content_type).
 
         Raises:
-            ExternalServiceError: Missing key.
+            StorageObjectMissing: Missing key.
         """
         if key not in self.objects:
-            raise ExternalServiceError("minio", "NoSuchKey")
+            raise StorageObjectMissing(key)
         return self.objects[key]
 
     async def aclose(self) -> None:

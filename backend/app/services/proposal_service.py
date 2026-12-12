@@ -10,6 +10,7 @@ from PIL import Image, UnidentifiedImageError
 from app.core.settings import Settings
 from app.domain.exceptions import (
     ConflictError,
+    ExternalServiceError,
     ForbiddenError,
     NotFoundError,
     ValidationError,
@@ -21,6 +22,10 @@ from app.infrastructure.persistence.repositories import (
     ProposalRepository,
 )
 from app.infrastructure.storage.client import ObjectStorage
+from app.infrastructure.storage.exceptions import (
+    StorageError,
+    StorageObjectMissing,
+)
 from app.schemas.proposals import ProposalCreate, ProposalOut
 from app.services.rendering.coupon import CouponSpec
 from app.services.rendering.invitation import InvitationSpec
@@ -197,7 +202,10 @@ class ProposalService:
 
         png = self._normalize_logo(data)
         key = f"logos/{proposal_id}.png"
-        await self._storage.put(key, png, "image/png")
+        try:
+            await self._storage.put(key, png, "image/png")
+        except StorageError as exc:
+            raise ExternalServiceError("storage", exc) from exc
 
         proposal.logo_key = key
         await self._proposal_repo.save(proposal)
@@ -217,7 +225,12 @@ class ProposalService:
         proposal = await self._proposal_repo.get_by_id(proposal_id)
         if proposal is None or proposal.logo_key is None:
             raise NotFoundError("logo", proposal_id)
-        return await self._storage.get(proposal.logo_key)
+        try:
+            return await self._storage.get(proposal.logo_key)
+        except StorageObjectMissing as exc:
+            raise NotFoundError("logo", proposal_id) from exc
+        except StorageError as exc:
+            raise ExternalServiceError("storage", exc) from exc
 
     async def qr_image(self, proposal_id: str, base_url: str) -> bytes:
         """Render the share link as a PNG QR code.

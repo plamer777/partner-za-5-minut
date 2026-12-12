@@ -7,7 +7,7 @@ import pytest_asyncio
 from app.core.container import Container
 from app.core.settings import Settings
 from app.main import create_app
-from tests.helpers.doubles import FakeGeoClient, FakeStorage
+from tests.helpers.doubles import FakeGeoClient, FakeStorage, MemoryGeoCache
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
@@ -25,7 +25,12 @@ async def test_container(
     Yields:
         `Container` with doubles on the geo and storage boundaries.
     """
-    container = Container(migrated_test_settings, FakeGeoClient(), FakeStorage())
+    container = Container(
+        migrated_test_settings,
+        FakeGeoClient(),
+        FakeStorage(),
+        cache=MemoryGeoCache(),
+    )
     await container.init()
     yield container
     await container.aclose()
@@ -60,7 +65,10 @@ def fake_geo(test_container: Container) -> FakeGeoClient:
     """
     geo = test_container.geo_client
     assert isinstance(geo, FakeGeoClient)
-    # The call log is shared for the session — reset it per test.
+    # Shared for the session — cache and call log reset per test.
+    cache = test_container.cache
+    assert isinstance(cache, MemoryGeoCache)
+    cache.entries.clear()
     geo.geocode_calls.clear()
     geo.suggest_calls.clear()
     geo.places_calls.clear()

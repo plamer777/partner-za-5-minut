@@ -13,8 +13,11 @@ from minio import Minio
 from minio.error import S3Error
 
 from app.core.settings import Settings
-from app.domain.exceptions import ExternalServiceError, NotFoundError
 from app.infrastructure.storage.client import ObjectStorage
+from app.infrastructure.storage.exceptions import (
+    StorageError,
+    StorageObjectMissing,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +63,7 @@ class MinioStorage(ObjectStorage):
             content_type: MIME type recorded on the object.
 
         Raises:
-            ExternalServiceError: When the provider rejects the write.
+            StorageError: When the provider rejects the write.
         """
         try:
             await asyncio.to_thread(
@@ -72,7 +75,7 @@ class MinioStorage(ObjectStorage):
                 content_type=content_type,
             )
         except (OSError, S3Error) as exc:
-            raise ExternalServiceError("minio", exc) from exc
+            raise StorageError("minio", exc) from exc
 
     async def get(self, key: str) -> tuple[bytes, str]:
         """Fetch an object.
@@ -84,7 +87,8 @@ class MinioStorage(ObjectStorage):
             (payload, content_type) of the stored object.
 
         Raises:
-            ExternalServiceError: Missing key or provider failure.
+            StorageObjectMissing: The key does not exist.
+            StorageError: Provider failure.
         """
         response = None
         try:
@@ -95,10 +99,10 @@ class MinioStorage(ObjectStorage):
             content_type = response.headers.get("content-type", "application/octet-stream")
         except S3Error as exc:
             if exc.code == "NoSuchKey":
-                raise NotFoundError("logo", key) from exc
-            raise ExternalServiceError("minio", exc) from exc
+                raise StorageObjectMissing(key) from exc
+            raise StorageError("minio", exc) from exc
         except OSError as exc:
-            raise ExternalServiceError("minio", exc) from exc
+            raise StorageError("minio", exc) from exc
         finally:
             if response is not None:
                 response.close()

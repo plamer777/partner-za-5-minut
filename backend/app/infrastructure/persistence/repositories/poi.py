@@ -8,6 +8,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.settings import LAT_DEGREES_PER_M
+from app.infrastructure.persistence.exceptions import commit_or_raise
 from app.infrastructure.persistence.models import NichePoi, utcnow
 
 
@@ -64,7 +65,7 @@ class PoiRepository:
                 )
             )
         self._session.add_all(rows)
-        await self._session.commit()
+        await commit_or_raise(self._session, "NichePoi")
         return len(rows)
 
     async def find_pois_near(

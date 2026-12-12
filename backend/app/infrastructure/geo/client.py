@@ -17,7 +17,7 @@ class GeoSearchClient(ABC):
             dict (lat, lon, display) or None when the address misses.
 
         Raises:
-            ExternalServiceError: Geocoder unreachable or erroring.
+            GeoProviderError: Geocoder unreachable or erroring.
         """
 
     @abstractmethod
@@ -32,7 +32,7 @@ class GeoSearchClient(ABC):
             List of dicts (lat, lon, display), best match first.
 
         Raises:
-            ExternalServiceError: Geocoder unreachable or erroring.
+            GeoProviderError: Geocoder unreachable or erroring.
         """
 
     @abstractmethod
@@ -55,7 +55,7 @@ class GeoSearchClient(ABC):
             Raw elements with tags and coordinates.
 
         Raises:
-            ExternalServiceError: Provider unreachable or erroring.
+            GeoProviderError: Provider unreachable or erroring.
         """
 
     @abstractmethod
@@ -76,7 +76,7 @@ class GeoSearchClient(ABC):
             Normalised elements {lat, lon, osm_id, name, tags}.
 
         Raises:
-            ExternalServiceError: Provider unreachable or erroring.
+            GeoProviderError: Provider unreachable or erroring.
         """
 
     @abstractmethod
@@ -94,7 +94,7 @@ class GeoSearchClient(ABC):
             osm_id -> "street, number" for resolvable objects.
 
         Raises:
-            ExternalServiceError: Provider unreachable or erroring.
+            GeoProviderError: Provider unreachable or erroring.
         """
 
     @abstractmethod

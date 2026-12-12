@@ -2,9 +2,11 @@
 
 from datetime import datetime
 
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.infrastructure.persistence.exceptions import commit_or_raise
 from app.infrastructure.persistence.models import NicheColocation, utcnow
 
 
@@ -36,7 +38,11 @@ class ColocationRepository:
     async def upsert(
         self, from_slug: str, to_slug: str, city: str, total: int, near: int
     ) -> NicheColocation:
-        """Insert or refresh a measurement for pair + city.
+        """Insert or refresh a measurement for pair + city — atomically.
+
+        INSERT ... ON CONFLICT on the (from,to,city) unique key makes
+        concurrent refreshes land on one row; a select-then-insert
+        sequence would duplicate under a race.
 
         Args:
             from_slug: Source niche slug.
@@ -48,6 +54,32 @@ class ColocationRepository:
         Returns:
             The stored row.
         """
+        pct = min(100, round(100 * near / total)) if total else 0
+        measured_at = utcnow()
+        statement = (
+            pg_insert(NicheColocation)
+            .values(
+                from_slug=from_slug,
+                to_slug=to_slug,
+                city=city,
+                total=total,
+                near=near,
+                pct=pct,
+                measured_at=measured_at,
+            )
+            .on_conflict_do_update(
+                constraint="uq_niche_colocations_pair_city",
+                set_={
+                    "total": total,
+                    "near": near,
+                    "pct": pct,
+                    "measured_at": measured_at,
+                },
+            )
+        )
+        await self._session.exec(statement)
+        await commit_or_raise(self._session, "NicheColocation")
+
         result = await self._session.exec(
             select(NicheColocation).where(
                 NicheColocation.from_slug == from_slug,
@@ -55,18 +87,7 @@ class ColocationRepository:
                 NicheColocation.city == city,
             )
         )
-        row = result.first()
-        if row is None:
-            row = NicheColocation(from_slug=from_slug, to_slug=to_slug, city=city)
-            self._session.add(row)
-
-        row.total = total
-        row.near = near
-        row.pct = min(100, round(100 * near / total)) if total else 0
-        row.measured_at = utcnow()
-        await self._session.commit()
-        await self._session.refresh(row)
-        return row
+        return result.one()
 
     async def stats_map(self, from_slug: str) -> dict[str, tuple[int, int]]:
         """Aggregate measured adjacency per partner across cities.

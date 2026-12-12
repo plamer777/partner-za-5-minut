@@ -58,6 +58,23 @@ def scripted_client(handler) -> httpx.AsyncClient:
     )
 
 
+def osm_client(handler, urls: str = "http://m1/api,http://m2/api") -> OsmClient:
+    """Assemble an OsmClient over a scripted transport.
+
+    Args:
+        handler: MockTransport handler keyed by request host.
+        urls: Comma-separated mirror list.
+
+    Returns:
+        OsmClient that never touches the network.
+    """
+    config = Settings(OSM_OVERPASS_URLS=urls, GEO_TIMEOUT_SECONDS=5.0)
+    return OsmClient(
+        config,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+
 def colocation_service(
     config: Settings, session: AsyncSession, client: httpx.AsyncClient
 ) -> ColocationService:

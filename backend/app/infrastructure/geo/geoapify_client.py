@@ -14,8 +14,8 @@ from app.core.settings import (
     TAGSET_TO_GEOAPIFY,
     Settings,
 )
-from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.geo.exceptions import GeoProviderError
 
 
 class GeoapifyClient(GeoSearchClient):
@@ -46,7 +46,7 @@ class GeoapifyClient(GeoSearchClient):
             dict (lat, lon, display) or None when the address misses.
 
         Raises:
-            ExternalServiceError: Geocoder unreachable or erroring.
+            GeoProviderError: Geocoder unreachable or erroring.
         """
         results = await self._geocode_get(
             "/v1/geocode/search", {"text": address, "limit": 1}
@@ -56,7 +56,7 @@ class GeoapifyClient(GeoSearchClient):
 
         hit = results[0].get("properties") or {}
         if hit.get("lat") is None or hit.get("lon") is None:
-            raise ExternalServiceError(
+            raise GeoProviderError(
                 "Geoapify", "geocode hit without geometry"
             )
         return {
@@ -76,7 +76,7 @@ class GeoapifyClient(GeoSearchClient):
             [{lat, lon, display}] ordered by provider relevance.
 
         Raises:
-            ExternalServiceError: Geocoder unreachable or erroring.
+            GeoProviderError: Geocoder unreachable or erroring.
         """
         results = await self._geocode_get(
             "/v1/geocode/autocomplete", {"text": query, "limit": limit}
@@ -115,11 +115,11 @@ class GeoapifyClient(GeoSearchClient):
             Overpass-shaped elements with tags and coordinates.
 
         Raises:
-            ExternalServiceError: No category mapping or the API failed.
+            GeoProviderError: No category mapping or the API failed.
         """
         categories = TAGSET_TO_GEOAPIFY.get(frozenset(tags), [])
         if not categories:
-            raise ExternalServiceError(
+            raise GeoProviderError(
                 "Geoapify", f"no category mapping for {tags}"
             )
 
@@ -137,7 +137,7 @@ class GeoapifyClient(GeoSearchClient):
             resp.raise_for_status()
             payload = resp.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise ExternalServiceError("Geoapify", exc) from exc
+            raise GeoProviderError("Geoapify", exc) from exc
 
         return [self._to_element(f) for f in payload.get("features", [])]
 
@@ -159,11 +159,11 @@ class GeoapifyClient(GeoSearchClient):
             Normalised elements {lat, lon, osm_id, name, tags}.
 
         Raises:
-            ExternalServiceError: No category mapping or the API failed.
+            GeoProviderError: No category mapping or the API failed.
         """
         categories = TAGSET_TO_GEOAPIFY.get(frozenset(tags), [])
         if not categories:
-            raise ExternalServiceError(
+            raise GeoProviderError(
                 "Geoapify", f"no category mapping for {tags}"
             )
 
@@ -189,7 +189,7 @@ class GeoapifyClient(GeoSearchClient):
             POI elements found inside the cell.
 
         Raises:
-            ExternalServiceError: The places endpoint failed.
+            GeoProviderError: The places endpoint failed.
         """
         south, west, north, east = bbox
         elements: list[dict] = []
@@ -211,7 +211,7 @@ class GeoapifyClient(GeoSearchClient):
                 resp.raise_for_status()
                 features = resp.json().get("features", [])
             except (httpx.HTTPError, ValueError) as exc:
-                raise ExternalServiceError("Geoapify", exc) from exc
+                raise GeoProviderError("Geoapify", exc) from exc
 
             total_features += len(features)
             for feature in features:
@@ -248,9 +248,9 @@ class GeoapifyClient(GeoSearchClient):
             _osm_ids: Unused — the provider can't resolve OSM ids.
 
         Raises:
-            ExternalServiceError: Always — hands off to the next client.
+            GeoProviderError: Always — hands off to the next client.
         """
-        raise ExternalServiceError(
+        raise GeoProviderError(
             "Geoapify", "OSM-id lookup unsupported by provider"
         )
 
@@ -265,7 +265,7 @@ class GeoapifyClient(GeoSearchClient):
             GeoJSON features.
 
         Raises:
-            ExternalServiceError: HTTP/parse failure.
+            GeoProviderError: HTTP/parse failure.
         """
         try:
             resp = await self._http.get(
@@ -280,7 +280,7 @@ class GeoapifyClient(GeoSearchClient):
             resp.raise_for_status()
             return resp.json().get("features", [])
         except (httpx.HTTPError, ValueError) as exc:
-            raise ExternalServiceError("Geoapify", exc) from exc
+            raise GeoProviderError("Geoapify", exc) from exc
 
     @staticmethod
     def _to_element(feature: dict) -> dict:
