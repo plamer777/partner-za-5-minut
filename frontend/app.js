@@ -120,7 +120,7 @@ const StepNiches = {
       <err-box :msg="error" />
       <loader v-if="!niches && !error" />
       <div class="grid" v-if="niches">
-        <a v-for="n in niches" :key="n.slug" class="card" :href="'#/fit/' + n.slug">
+        <a v-for="(n, i) in niches" :key="n.slug" class="card" :style="{ '--i': i }" :href="'#/fit/' + n.slug">
           <span class="emoji">{{ n.emoji }}</span>
           <h3>{{ n.name }}</h3>
           <span class="sub">{{ n.audience }}</span>
@@ -169,8 +169,8 @@ const StepPartners = {
       <err-box :msg="error" />
       <loader v-if="!partners && !error" />
       <div class="grid" v-if="partners">
-        <a v-for="p in partners" :key="p.slug" class="card partner"
-           :href="'#/mech/' + from + '/' + p.slug" @click="pick(p)">
+        <a v-for="(p, i) in partners" :key="p.slug" class="card partner"
+           :style="{ '--i': i }" :href="'#/mech/' + from + '/' + p.slug" @click="pick(p)">
           <span class="emoji">{{ p.emoji }}</span>
           <h3>{{ p.name }}</h3>
           <span class="why">{{ p.why }}</span>
@@ -216,8 +216,8 @@ const StepMechanics = {
       <err-box :msg="error" />
       <loader v-if="!mechanics && !error" />
       <div class="grid" v-if="mechanics">
-        <a v-for="m in mechanics" :key="m.slug" class="card mech-card"
-           :href="'#/offer/' + from + '/' + to + '/' + m.slug" @click="pick(m)">
+        <a v-for="(m, i) in mechanics" :key="m.slug" class="card mech-card"
+           :style="{ '--i': i }" :href="'#/offer/' + from + '/' + to + '/' + m.slug" @click="pick(m)">
           <h3>{{ m.name }}</h3>
           <span class="sub">{{ m.description }}</span>
           <div class="how">{{ m.how_it_works }}</div>
@@ -338,7 +338,7 @@ const StepOffer = {
           <div v-if="!places.length" class="place none">
             <span class="pin">🗺</span><span>Рядом ничего не нашлось — можно отправить предложение без конкретного адресата.</span>
           </div>
-          <div v-for="(p, i) in places" :key="i" class="place" :class="{ sel: selected === p }" @click="selected = p">
+          <div v-for="(p, i) in places" :key="i" class="place" :class="{ sel: selected === p }" :style="{ '--i': i }" @click="selected = p">
             <span class="pin">📍</span>
             <span>
               <span class="name">{{ p.name }}</span><br>
@@ -396,6 +396,7 @@ const ProposalPage = {
   props: ["id"],
   setup(props) {
     const card = ref(null);
+    const logoBroken = ref(false);
     const error = ref("");
     const toast = ref("");
     const load = async () => {
@@ -430,7 +431,7 @@ const ProposalPage = {
       setTimeout(() => (toast.value = ""), 2600);
     };
     const printPage = () => window.print();
-    return { card, error, toast, copy, link, respond, printPage };
+    return { card, logoBroken, error, toast, copy, link, respond, printPage };
   },
   template: `
     <div class="shell">
@@ -441,8 +442,7 @@ const ProposalPage = {
       <template v-if="card">
         <div class="themed" :data-theme="card.theme">
           <div class="proposal-hero">
-            <img v-if="card.has_logo" class="logo" :src="'/api/v1/proposals/' + card.id + '/logo'" alt="логотип" />
-            <span class="kicker">Предложение о партнёрстве</span>
+            <img v-if="card.has_logo && !logoBroken" class="logo" :src="'/api/v1/proposals/' + card.id + '/logo'" alt="логотип" @error="logoBroken = true" />
             <h1>{{ card.from_niche }} ↔ {{ card.to_niche }}</h1>
             <p class="sub" v-if="card.to_business_name">
               Адресовано: {{ card.to_business_name }}<template v-if="card.to_business_address">, {{ card.to_business_address }}</template>
@@ -452,6 +452,7 @@ const ProposalPage = {
             <div class="pair">
               <span>{{ card.mechanic_name }}</span>
             </div>
+            <div class="flourish"><span>◆</span></div>
             <div class="pitch">{{ card.pitch_text }}</div>
             <div class="meta-row">
               <span v-if="card.author_name">От: {{ card.author_name }}<template v-if="card.from_business_name">, {{ card.from_business_name }}</template></span>
@@ -481,7 +482,7 @@ const ProposalPage = {
           </div>
         </div>
         <div class="viral-cta">
-          <h3>Хотите такое же предложение для своего бизнеса?</h3>
+          <h2>Хотите такое же предложение для своего бизнеса?</h2>
           <p>Подберите партнёра рядом и соберите письмо за 5 минут — бесплатно.</p>
           <a class="btn" href="#/">Собрать своё →</a>
         </div>
@@ -501,4 +502,11 @@ const router = createRouter({
   ],
 });
 
-createApp({ template: "<router-view />" }).use(router).mount("#app");
+createApp({
+  template: `
+    <router-view v-slot="{ Component }">
+      <transition name="page" mode="out-in">
+        <component :is="Component" :key="$route.path" />
+      </transition>
+    </router-view>`,
+}).use(router).mount("#app");

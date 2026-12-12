@@ -26,7 +26,16 @@ body {
   min-height: 100vh;
 }
 
-h1, h2, h3 { font-family: Georgia, "PT Serif", serif; line-height: 1.2; }
+/* Тёплое свечение поверх фона — глубина без текстур и картинок. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 45% at 50% 0%, rgba(224, 122, 58, 0.08), transparent 70%),
+    radial-gradient(35% 30% at 88% 100%, rgba(224, 122, 58, 0.05), transparent 70%);
+}
+
+h1, h2, h3 { font-family: Georgia, "PT Serif", serif; line-height: 1.2; text-wrap: balance; }
+.lead { text-wrap: pretty; }
 
 .shell { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; }
 
@@ -61,6 +70,7 @@ h2.page-title { font-size: 1.9rem; margin-bottom: 6px; }
 }
 .card h3, .card .sub, .place .name, .proposal-hero h1 { overflow-wrap: break-word; }
 .card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--accent); }
+.card:active { transform: translateY(-1px) scale(0.99); }
 .card .emoji { font-size: 1.9rem; display: block; margin-bottom: 8px; }
 .card h3 { font-size: 1.05rem; margin-bottom: 4px; }
 .card .sub { font-size: 0.83rem; color: var(--ink-soft); }
@@ -111,10 +121,11 @@ textarea { resize: vertical; min-height: 70px; }
 .btn {
   display: inline-block; border: none; cursor: pointer; font: inherit; font-weight: 700;
   padding: 13px 30px; border-radius: 999px; font-size: 1rem; text-align: center;
-  background: var(--accent); color: #fff; text-decoration: none;
+  background: var(--accent); color: #2c1608; text-decoration: none;
   transition: background 0.15s, transform 0.1s;
 }
 .btn:hover { background: var(--accent-dark); transform: translateY(-1px); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
 .btn:disabled { background: var(--line); color: var(--ink-soft); cursor: not-allowed; transform: none; }
 .btn.ghost { background: transparent; color: var(--accent-text); border: 1.5px solid var(--accent); padding: 10px 24px; font-size: 0.9rem; }
 .btn.ghost:hover { background: var(--accent-soft); }
@@ -150,16 +161,30 @@ textarea { resize: vertical; min-height: 70px; }
 /* ---------- Карточка предложения (виральная) ---------- */
 .proposal-hero { text-align: center; padding: 20px 0 30px; }
 .proposal-hero .logo { max-height: 72px; max-width: 200px; border-radius: 10px; margin-bottom: 14px; }
-.proposal-hero .kicker { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--t-accent-text); font-weight: 700; }
 .proposal-hero h1 { font-size: 2.1rem; margin: 10px 0 6px; color: var(--t-ink); }
 .proposal-hero .sub { color: var(--t-soft); }
 
 .pitch-card {
   background: var(--t-card); border: 1px solid var(--t-line); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 30px; max-width: 640px; margin: 0 auto; color: var(--t-ink);
+  position: relative;
 }
-.pitch-card .pair { display: flex; align-items: center; gap: 12px; justify-content: center; margin-bottom: 18px; font-size: 1.05rem; font-weight: 600; }
+/* Внутренняя волосяная рамка «как на письме»: концентрический радиус (18 − 9 = 9px). */
+.pitch-card::before {
+  content: ""; position: absolute; inset: 9px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--t-accent) 38%, transparent);
+  border-radius: calc(var(--radius) - 9px);
+}
+.pitch-card .pair { display: flex; align-items: center; gap: 12px; justify-content: center; margin-bottom: 10px; font-size: 1.05rem; font-weight: 600; }
 .pitch-card .pair .arrow { color: var(--t-accent); font-size: 1.4rem; }
+/* Орнамент-разделитель: линия — ромб — линия. */
+.flourish { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 18px; color: var(--t-accent-text); }
+.flourish::before, .flourish::after {
+  content: ""; height: 1px; width: 62px;
+  background: linear-gradient(90deg, transparent, var(--t-line));
+}
+.flourish::after { transform: scaleX(-1); }
+.flourish span { font-size: 0.68rem; line-height: 1; }
 .pitch-card .pitch {
   background: var(--t-inner); border-radius: 14px; padding: 20px;
   font-size: 1.02rem; line-height: 1.7; white-space: pre-wrap;
@@ -181,9 +206,18 @@ textarea { resize: vertical; min-height: 70px; }
 .share-tools {
   max-width: 640px; margin: 22px auto 0; display: flex; gap: 20px; align-items: center;
   background: var(--t-card); border: 1px solid var(--t-line); border-radius: var(--radius); padding: 18px 22px;
+  position: relative; overflow: hidden;
 }
+/* Купонные насечки по бокам — полукруги цвета фона поверх рамки. */
+.share-tools::before, .share-tools::after {
+  content: ""; position: absolute; top: 50%; transform: translateY(-50%);
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--bg); border: 1px solid var(--t-line);
+}
+.share-tools::before { left: -10px; }
+.share-tools::after { right: -10px; }
 .share-tools .qr { width: 92px; height: 92px; border-radius: 8px; background: #fff; padding: 4px; flex-shrink: 0; }
-.share-tools-btns { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.share-tools-btns { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-left: 1px dashed var(--t-line); padding-left: 20px; }
 
 /* ---------- Загрузка лого и выбор темы ---------- */
 .file-input { font-size: 0.9rem; color: var(--ink-soft); }
@@ -202,9 +236,34 @@ textarea { resize: vertical; min-height: 70px; }
 .theme-swatch.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 .viral-cta { text-align: center; margin-top: 34px; padding: 26px; background: linear-gradient(135deg, var(--accent-soft), #2c1e11); color: var(--ink); border: 1px solid var(--accent); border-radius: var(--radius); }
-.viral-cta h3 { color: var(--ink); font-size: 1.3rem; margin-bottom: 6px; }
+.viral-cta h2 { color: var(--ink); font-size: 1.3rem; margin-bottom: 6px; }
 .viral-cta p { color: var(--ink-soft); font-size: 0.9rem; margin-bottom: 16px; }
 .viral-cta .btn { background: var(--accent); }
+
+/* ---------- Анимация ---------- */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.84); } }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+
+/* fill-mode backwards: после завершения анимация снимается и hover-трансформы
+   продолжают работать. */
+.grid .card {
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+.places .place { animation: rise 0.35s ease backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+
+.proposal-hero { animation: rise 0.5s ease backwards; }
+.pitch-card { animation: rise 0.55s ease 0.08s backwards; }
+.respond, .status-badge { animation: rise 0.5s ease 0.16s backwards; }
+.share-tools { animation: rise 0.5s ease 0.24s backwards; }
+.share-tools .qr { animation: pop 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.35s backwards; }
+.viral-cta { animation: rise 0.5s ease 0.32s backwards; }
+
+/* Переход между шагами. */
+.page-enter-active, .page-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+.page-enter-from { opacity: 0; transform: translateY(10px); }
+.page-leave-to { opacity: 0; transform: translateY(-6px); }
 
 /* ---------- Служебные ---------- */
 .loader { text-align: center; padding: 60px 0; color: var(--ink-soft); }
@@ -217,6 +276,7 @@ textarea { resize: vertical; min-height: 70px; }
   position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
   background: var(--ink); color: var(--bg); padding: 12px 26px; border-radius: 999px;
   font-size: 0.9rem; box-shadow: var(--shadow); z-index: 50;
+  animation: toast-in 0.25s ease backwards;
 }
 
 .footer-note { margin-top: 60px; text-align: center; font-size: 0.78rem; color: var(--ink-soft); }
@@ -234,7 +294,15 @@ textarea { resize: vertical; min-height: 70px; }
   .proposal-hero h1 { font-size: 1.7rem; }
   .share-tools { flex-direction: column; align-items: stretch; }
   .share-tools .qr { margin: 0 auto; }
-  .share-tools-btns { align-items: stretch; }
+  .share-tools-btns { align-items: stretch; border-left: none; border-top: 1px dashed var(--t-line); padding-left: 0; padding-top: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* ---------- Печать: только карточка ---------- */
