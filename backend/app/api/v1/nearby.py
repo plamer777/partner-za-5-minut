@@ -1,9 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.v1.deps import get_nearby_service
-from app.domain.exceptions import ValidationError
 from app.schemas.nearby import NearbyOut, NearbyQuery, SuggestOut
 from app.services.nearby_service import NearbyService
 
@@ -43,7 +42,7 @@ async def find_nearby(
         Resolved address and found places.
 
     Raises:
-        ValidationError: Neither an address nor a full coordinate set.
+        HTTPException: Neither an address nor a full coordinate set.
     """
     if params.lat is not None and params.lon is not None:
         return await service.find_places_at(
@@ -51,4 +50,4 @@ async def find_nearby(
         )
     if params.address:
         return await service.find_places(params.address, params.niche_slug)
-    raise ValidationError("address-or-coords")
+    raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid: address-or-coords")

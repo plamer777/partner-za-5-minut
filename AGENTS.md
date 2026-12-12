@@ -61,8 +61,7 @@ uv run quality-gate all                # полный прогон перед з
   провайдеров, раньше таблица geo_cache
 - `backend/app/core/settings.py` — единый модуль настроек и констант
 - `backend/app/core/container.py` — `Container`, композиционный корень
-- `backend/app/domain` — доменные исключения (`DomainError` + наследники
-  с `status_code`/`detail`), доменные enum (`proposal_status.py`)
+- `backend/app/domain` — доменные enum (`proposal_status.py`)
 - `backend/app/schemas` — Pydantic DTO запросов/ответов
 - `backend/migrations` — Alembic (async, asyncpg); `backend/main.py` — вход
 - `backend/tests` — зеркалит `backend/app/`; `fixtures/` и `helpers/` — пакеты
@@ -96,10 +95,11 @@ uv run quality-gate all                # полный прогон перед з
 - Ошибки слоят по границам. Инфраструктура кидает свои типы без HTTP:
   `GeoProviderError` (geo), `StorageError`/`StorageObjectMissing` (S3),
   `PersistenceError` (БД, commit оборачивается `commit_or_raise`),
-  `CacheError` (Redis). Сервисы переводят их в доменные `DomainError`
-  (`NotFoundError`→404, `ConflictError`→409, `ValidationError`→422,
-  `ExternalServiceError`→502) — обычные классы с `status_code`/`detail`,
-  хендлер в `main.py` рендерит ответ, catch-all закрывает 500.
+  `CacheError` (Redis). Сервисы и endpoint'ы перехватывают их и рейзят
+  конкретные `fastapi.HTTPException` (`status.HTTP_404_NOT_FOUND`,
+  `409`, `403`, `415`, `413`, `502`…) с текстом в `detail` — доменных
+  классов-исключений нет, catch-all в `app_factory.py` закрывает 500
+  только для неожиданных.
 - Гонки на записи решаются в БД, не в коде: first-write-wins — условный
   `UPDATE ... WHERE status = pending` (`set_status_if_pending`), не
   «прочитал → проверил → записал».

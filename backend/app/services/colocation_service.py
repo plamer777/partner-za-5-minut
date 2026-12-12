@@ -18,8 +18,9 @@ import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
+from fastapi import HTTPException, status
+
 from app.core.settings import NICHE_OSM_TAGS, Settings
-from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.geo.exceptions import GeoProviderError
 from app.infrastructure.persistence.repositories import (
@@ -206,7 +207,7 @@ class ColocationService:
             Element dicts {lat, lon, osm_id, name, tags}.
 
         Raises:
-            ExternalServiceError: All provider attempts exhausted.
+            HTTPException: All provider attempts exhausted.
         """
         attempts = self._config.COLOCATION_QUERY_ATTEMPTS
         last_error: Exception | None = None
@@ -219,4 +220,4 @@ class ColocationService:
                 last_error = exc
                 if attempt < attempts - 1:
                     await asyncio.sleep(self._config.COLOCATION_RETRY_PAUSE_S)
-        raise ExternalServiceError("GeoChain", last_error)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"GeoChain request failed: {last_error}")

@@ -204,4 +204,4 @@ root_packages = ["app"]
 include_external_packages = true
 
 [services.openapi]
-app = "app.main:app"
+app = "app.app_factory:app"

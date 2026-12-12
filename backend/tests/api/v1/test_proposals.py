@@ -280,7 +280,7 @@ async def test_logo_upload_roundtrip_and_type_size_guards(
     http_client: httpx.AsyncClient,
     fake_storage,
 ) -> None:
-    """Valid logo lands in storage; wrong type and oversize are 422."""
+    """Valid logo lands in storage; wrong type is 415, garbage is 422."""
     created = (
         await http_client.post("/api/v1/proposals", json=proposal_body())
     ).json()
@@ -304,7 +304,7 @@ async def test_logo_upload_roundtrip_and_type_size_guards(
         f"/api/v1/proposals/{pid}/logo",
         files={"file": ("x.gif", b"GIF89a", "image/gif")},
     )
-    assert bad_type.status_code == 422
+    assert bad_type.status_code == 415
 
     garbage = await http_client.post(
         f"/api/v1/proposals/{pid}/logo",

@@ -5,8 +5,9 @@ import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fastapi import HTTPException, status
+
 from app.core.settings import NICHE_OSM_TAGS, OSM_CONTACT_TAGS, Settings
-from app.domain.exceptions import ExternalServiceError, NotFoundError
 from app.infrastructure.cache.client import GeoCacheStore
 from app.infrastructure.cache.exceptions import CacheError
 from app.infrastructure.geo.client import GeoSearchClient
@@ -78,7 +79,7 @@ class NearbyService:
                 query, self._config.OSM_SUGGEST_LIMIT
             )
         except GeoProviderError as exc:
-            raise ExternalServiceError("geo", exc) from exc
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"geo request failed: {exc}") from exc
         await self._cache_put(cache_key, hits)
         return SuggestOut(
             query=query,
@@ -96,12 +97,12 @@ class NearbyService:
             Resolved address and places sorted by distance.
 
         Raises:
-            NotFoundError: Unknown niche or unresolvable address.
+            HTTPException: Unknown niche or unresolvable address.
         """
         await self._niche_tags(niche_slug)
         geo = await self._geocode_cached(address)
         if geo is None:
-            raise NotFoundError("address", address)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: address {address}")
         return await self.find_places_at(
             geo["lat"], geo["lon"], geo["display"], niche_slug, query=address
         )
@@ -127,7 +128,7 @@ class NearbyService:
             Resolved address and places sorted by distance.
 
         Raises:
-            NotFoundError: Unknown niche.
+            HTTPException: Unknown niche.
         """
         tags = await self._niche_tags(niche_slug)
 
@@ -254,11 +255,11 @@ class NearbyService:
             (key, value) OSM tag pairs of the niche.
 
         Raises:
-            NotFoundError: Unknown niche.
+            HTTPException: Unknown niche.
         """
         niche = await self._catalog_repo.find_niche(niche_slug)
         if niche is None:
-            raise NotFoundError("niche", niche_slug)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: niche {niche_slug}")
         return NICHE_OSM_TAGS.get(niche_slug, [])
 
     async def _geocode_cached(self, address: str) -> dict | None:
@@ -278,7 +279,7 @@ class NearbyService:
         try:
             geo = await self._geo_client.geocode(address)
         except GeoProviderError as exc:
-            raise ExternalServiceError("geo", exc) from exc
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"geo request failed: {exc}") from exc
         # Misses are cached too (empty-dict sentinel) to spare the API.
         await self._cache_put(cache_key, geo or {})
         return geo
@@ -298,7 +299,7 @@ class NearbyService:
             Raw Overpass elements.
 
         Raises:
-            ExternalServiceError: Every mirror failed and no stale cache
+            HTTPException: Every mirror failed and no stale cache
                 exists for this point.
         """
         grid_lat, grid_lon = round(lat, 3), round(lon, 3)
@@ -317,7 +318,7 @@ class NearbyService:
             stale = await self._cache_get_stale(cache_key)
             if stale is not None:
                 return stale
-            raise ExternalServiceError("geo", exc) from exc
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"geo request failed: {exc}") from exc
 
         await self._cache_put(cache_key, elements)
         return elements

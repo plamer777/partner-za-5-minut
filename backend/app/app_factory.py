@@ -11,7 +11,6 @@ from app.api.v1 import catalog, nearby, proposals
 from app.core.container import Container
 from app.core.settings import Settings, settings
 from app.core.static_files import NoCacheStaticFiles
-from app.domain.exceptions import DomainError
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.storage.client import ObjectStorage
 
@@ -67,27 +66,14 @@ def create_app(
 
 
 def _register_handlers(app: FastAPI) -> None:
-    """Attach the domain/catch-all handlers and the liveness probe.
+    """Attach the catch-all handler and the liveness probe.
+
+    Domain errors are HTTPException subclasses — FastAPI renders them
+    with their own status codes; only unexpected crashes land here.
 
     Args:
         app: FastAPI instance.
     """
-
-    @app.exception_handler(DomainError)
-    def handle_domain(request: Request, exc: DomainError) -> JSONResponse:
-        """Render a domain error with its declared status and detail.
-
-        Args:
-            request: Request.
-            exc: Domain error carrying status_code and detail.
-
-        Returns:
-            JSONResponse with the error's HTTP mapping.
-        """
-        del request
-        return JSONResponse(
-            status_code=exc.status_code, content={"detail": exc.detail}
-        )
 
     @app.exception_handler(Exception)
     def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:

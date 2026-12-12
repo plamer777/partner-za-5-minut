@@ -1,6 +1,7 @@
 """Catalog use cases: niches, partner fits, mechanics."""
 
-from app.domain.exceptions import NotFoundError
+from fastapi import HTTPException, status
+
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
@@ -47,11 +48,11 @@ class CatalogService:
             Partner niches by descending fit score.
 
         Raises:
-            NotFoundError: No niche with that slug.
+            HTTPException: No niche with that slug.
         """
         niche = await self._catalog_repo.find_niche(niche_slug)
         if niche is None:
-            raise NotFoundError("niche", niche_slug)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: niche {niche_slug}")
 
         fits = await self._catalog_repo.list_partner_fits(niche.id)
         measured = await self._colocation_repo.stats_map(niche_slug)
@@ -84,16 +85,16 @@ class CatalogService:
             Recommended mechanics of the pair.
 
         Raises:
-            NotFoundError: Niche or pair missing from the matrix.
+            HTTPException: Niche or pair missing from the matrix.
         """
         from_niche = await self._catalog_repo.find_niche(from_slug)
         to_niche = await self._catalog_repo.find_niche(to_slug)
         if from_niche is None or to_niche is None:
-            raise NotFoundError("niche", f"{from_slug}/{to_slug}")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: niche {from_slug}/{to_slug}")
 
         fit = await self._catalog_repo.find_partner_fit(from_niche.id, to_niche.id)
         if fit is None:
-            raise NotFoundError("fit", f"{from_slug}→{to_slug}")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: fit {from_slug}→{to_slug}")
 
         mechanics = await self._catalog_repo.list_fit_mechanics(fit.id)
         return [

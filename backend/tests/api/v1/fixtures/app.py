@@ -4,9 +4,9 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest_asyncio
+from app.app_factory import create_app
 from app.core.container import Container
 from app.core.settings import Settings
-from app.main import create_app
 from tests.helpers.doubles import FakeGeoClient, FakeStorage, MemoryGeoCache
 
 

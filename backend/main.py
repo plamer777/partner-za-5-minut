@@ -6,8 +6,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import uvicorn
+from app.app_factory import app
 from app.core.settings import settings
-from app.main import app
 
 logging.basicConfig(
     level=logging.INFO,

@@ -1,13 +1,13 @@
 """Co-location collection: scripted Overpass, staleness, persistence."""
 
 import pytest
-from app.domain.exceptions import ExternalServiceError
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
     PoiRepository,
 )
 from app.services.colocation_service import ColocationService
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -65,7 +65,7 @@ async def test_refresh_failure_writes_nothing(test_engine, migrated_test_setting
             session,
             scripted_client(unavailable_reply),
         )
-        with pytest.raises(ExternalServiceError):
+        with pytest.raises(HTTPException):
             await service.refresh()
 
         assert await repo.list_by_from("salon") == []

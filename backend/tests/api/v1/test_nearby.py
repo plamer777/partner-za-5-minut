@@ -199,15 +199,15 @@ async def test_nearby_by_coords_skips_geocoding(
     assert len(fake_geo.places_calls) == 1
 
 
-async def test_nearby_without_address_or_coords_is_422(
+async def test_nearby_without_address_or_coords_is_400(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,
 ) -> None:
-    """Neither address nor a full coordinate set → validation 422."""
+    """Neither address nor a full coordinate set → domain 400."""
     response = await http_client.get(
         "/api/v1/nearby", params={"niche_slug": "coffee"}
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
     assert len(fake_geo.places_calls) == 0
 
 

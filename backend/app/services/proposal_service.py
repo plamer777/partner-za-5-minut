@@ -5,16 +5,10 @@ import hmac
 import io
 import secrets
 
+from fastapi import HTTPException, status
 from PIL import Image, UnidentifiedImageError
 
 from app.core.settings import Settings
-from app.domain.exceptions import (
-    ConflictError,
-    ExternalServiceError,
-    ForbiddenError,
-    NotFoundError,
-    ValidationError,
-)
 from app.domain.proposal_status import ProposalStatus
 from app.infrastructure.persistence.models import Mechanic, Niche, Proposal
 from app.infrastructure.persistence.repositories import (
@@ -70,7 +64,7 @@ class ProposalService:
             Proposal card with the share link.
 
         Raises:
-            NotFoundError: Unknown niche/mechanic slug or pair not in matrix.
+            HTTPException: Unknown niche/mechanic slug or pair not in matrix.
         """
         from_niche, to_niche, mechanic, template = await self._resolve_inputs(body)
 
@@ -117,7 +111,7 @@ class ProposalService:
             Rendered pitch text for the live preview.
 
         Raises:
-            NotFoundError: Unknown niche/mechanic slug or pair not in matrix.
+            HTTPException: Unknown niche/mechanic slug or pair not in matrix.
         """
         from_niche, to_niche, mechanic, template = await self._resolve_inputs(body)
         return self._render_pitch(body, from_niche, to_niche, mechanic, template)
@@ -132,7 +126,7 @@ class ProposalService:
             Proposal card.
 
         Raises:
-            NotFoundError: No proposal with that id.
+            HTTPException: No proposal with that id.
         """
         proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
         proposal = await self._proposal_repo.register_view(proposal)
@@ -153,9 +147,9 @@ class ProposalService:
             Updated proposal card.
 
         Raises:
-            NotFoundError: No proposal with that id.
-            ForbiddenError: The caller is the proposal's creator.
-            ConflictError: A response was already recorded.
+            HTTPException: No proposal with that id.
+            HTTPException: The caller is the proposal's creator.
+            HTTPException: A response was already recorded.
         """
         proposal = await self._require(proposal_id)
         if (
@@ -165,14 +159,14 @@ class ProposalService:
                 proposal.manage_key_hash, self._manage_hash(creator_key)
             )
         ):
-            raise ForbiddenError("creator-respond")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "forbidden: creator-respond")
 
-        status = (
+        new_status = (
             ProposalStatus.ACCEPTED if action == "accept" else ProposalStatus.DECLINED
         )
-        applied = await self._proposal_repo.respond_first_wins(proposal_id, status)
+        applied = await self._proposal_repo.respond_first_wins(proposal_id, new_status)
         if not applied:
-            raise ConflictError("proposal-answered")
+            raise HTTPException(status.HTTP_409_CONFLICT, "conflict: proposal-answered")
 
         proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
         return self._to_out(proposal, from_niche, to_niche, mechanic)
@@ -188,24 +182,24 @@ class ProposalService:
             content_type: Declared MIME type of the upload.
 
         Raises:
-            NotFoundError: No proposal with that id.
-            ValidationError: Bad type, oversized or undecodable image.
+            HTTPException: No proposal with that id.
+            HTTPException: Bad type, oversized or undecodable image.
         """
         proposal = await self._proposal_repo.get_by_id(proposal_id)
         if proposal is None:
-            raise NotFoundError("proposal", proposal_id)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: proposal {proposal_id}")
 
         if content_type not in self._config.LOGO_ALLOWED_TYPES:
-            raise ValidationError("logo-type")
+            raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "invalid: logo-type")
         if len(data) > self._config.LOGO_MAX_BYTES:
-            raise ValidationError("logo-size")
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "invalid: logo-size")
 
         png = self._normalize_logo(data)
         key = f"logos/{proposal_id}.png"
         try:
             await self._storage.put(key, png, "image/png")
         except StorageError as exc:
-            raise ExternalServiceError("storage", exc) from exc
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"storage request failed: {exc}") from exc
 
         proposal.logo_key = key
         await self._proposal_repo.save(proposal)
@@ -220,17 +214,17 @@ class ProposalService:
             (bytes, content_type) for the HTTP response.
 
         Raises:
-            NotFoundError: No proposal or no logo attached.
+            HTTPException: No proposal or no logo attached.
         """
         proposal = await self._proposal_repo.get_by_id(proposal_id)
         if proposal is None or proposal.logo_key is None:
-            raise NotFoundError("logo", proposal_id)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: logo {proposal_id}")
         try:
             return await self._storage.get(proposal.logo_key)
         except StorageObjectMissing as exc:
-            raise NotFoundError("logo", proposal_id) from exc
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: logo {proposal_id}") from exc
         except StorageError as exc:
-            raise ExternalServiceError("storage", exc) from exc
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"storage request failed: {exc}") from exc
 
     async def qr_image(self, proposal_id: str, base_url: str) -> bytes:
         """Render the share link as a PNG QR code.
@@ -243,7 +237,7 @@ class ProposalService:
             PNG bytes.
 
         Raises:
-            NotFoundError: No proposal with that id.
+            HTTPException: No proposal with that id.
         """
         proposal = await self._require(proposal_id)
         return self._renderers.coupon.render_qr(self._share_url(proposal, base_url))
@@ -258,7 +252,7 @@ class ProposalService:
             PDF bytes.
 
         Raises:
-            NotFoundError: No proposal with that id.
+            HTTPException: No proposal with that id.
         """
         proposal, from_niche, _, mechanic = await self._load(proposal_id)
         from_label = proposal.from_business_name or from_niche.name
@@ -291,7 +285,7 @@ class ProposalService:
             PDF bytes.
 
         Raises:
-            NotFoundError: No proposal with that id.
+            HTTPException: No proposal with that id.
         """
         proposal, _, to_niche, _ = await self._load(proposal_id)
         to_label = proposal.to_business_name or to_niche.name
@@ -322,13 +316,13 @@ class ProposalService:
             PNG bytes, longest side ≤ LOGO_MAX_SIDE.
 
         Raises:
-            ValidationError: Undecodable image.
+            HTTPException: Undecodable image.
         """
         try:
             image = Image.open(io.BytesIO(data))
             image.load()
         except (UnidentifiedImageError, OSError) as exc:
-            raise ValidationError("logo-decode") from exc
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid: logo-decode") from exc
 
         image.thumbnail((self._config.LOGO_MAX_SIDE, self._config.LOGO_MAX_SIDE))
         buffer = io.BytesIO()
@@ -345,11 +339,11 @@ class ProposalService:
             Proposal record.
 
         Raises:
-            NotFoundError: No proposal with that id.
+            HTTPException: No proposal with that id.
         """
         proposal = await self._proposal_repo.get_by_id(proposal_id)
         if proposal is None:
-            raise NotFoundError("proposal", proposal_id)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: proposal {proposal_id}")
         return proposal
 
     async def _load(
@@ -364,7 +358,7 @@ class ProposalService:
             (proposal, from_niche, to_niche, mechanic).
 
         Raises:
-            NotFoundError: Missing proposal or broken references.
+            HTTPException: Missing proposal or broken references.
         """
         proposal = await self._require(proposal_id)
 
@@ -372,7 +366,7 @@ class ProposalService:
         to_niche = await self._catalog_repo.get_niche(proposal.to_niche_id)
         mechanic = await self._catalog_repo.get_mechanic(proposal.mechanic_id)
         if from_niche is None or to_niche is None or mechanic is None:
-            raise NotFoundError("proposal-references", proposal_id)
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: proposal-references {proposal_id}")
         return proposal, from_niche, to_niche, mechanic
 
     async def _resolve_inputs(
@@ -387,20 +381,17 @@ class ProposalService:
             (from_niche, to_niche, mechanic, pitch_template).
 
         Raises:
-            NotFoundError: Any unknown slug or unrecommended mechanic.
+            HTTPException: Any unknown slug or unrecommended mechanic.
         """
         from_niche = await self._catalog_repo.find_niche(body.from_slug)
         to_niche = await self._catalog_repo.find_niche(body.to_slug)
         mechanic = await self._catalog_repo.find_mechanic(body.mechanic_slug)
         if from_niche is None or to_niche is None or mechanic is None:
-            raise NotFoundError(
-                "niche-or-mechanic",
-                f"{body.from_slug}/{body.to_slug}/{body.mechanic_slug}",
-            )
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: niche-or-mechanic {body.from_slug}/{body.to_slug}/{body.mechanic_slug}")
 
         fit = await self._catalog_repo.find_partner_fit(from_niche.id, to_niche.id)
         if fit is None:
-            raise NotFoundError("fit", f"{body.from_slug}→{body.to_slug}")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: fit {body.from_slug}→{body.to_slug}")
 
         fit_mechanic = await self._catalog_repo.find_fit_mechanic(fit.id, mechanic.id)
         template = fit_mechanic.pitch_template if fit_mechanic else ""
