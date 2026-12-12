@@ -1,4 +1,16 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class NearbyQuery(BaseModel):
+    """GET /nearby parameters: free address or picked coordinates."""
+
+    model_config = ConfigDict(frozen=True)
+
+    address: str | None = Field(default=None, min_length=3)
+    lat: float | None = None
+    lon: float | None = None
+    display: str | None = None
+    niche_slug: str
 
 
 class NearbyPlace(BaseModel):

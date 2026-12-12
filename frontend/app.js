@@ -438,6 +438,8 @@ const StepOffer = {
         if (logoFile.value) {
           try { await api.upload(`/proposals/${card.id}/logo`, logoFile.value); } catch (e) { /* logo is optional */ }
         }
+        // Этот браузер — создатель: кнопок ответа на своей карточке он не увидит.
+        try { localStorage.setItem("pf_creator_" + card.id, "1"); } catch (e) { /* private mode */ }
         router.push("/p/" + card.id);
       } catch (e) {
         error.value = "Не удалось создать предложение. Попробуйте ещё раз.";
@@ -618,6 +620,13 @@ const ProposalPage = {
     // Роут /p/:id переиспользует компонент — при смене id перезагружаем.
     watch(() => props.id, load);
     const link = computed(() => location.origin + "/#" + "/p/" + props.id);
+    // Создателю кнопки ответа не показываем — отвечает только адресат.
+    const isCreator = computed(() => {
+      try { return !!localStorage.getItem("pf_creator_" + props.id); }
+      catch (e) { return false; }
+    });
+    const preview = ref(null); // 'coupon' | 'invitation' | null
+    const togglePreview = (kind) => { preview.value = preview.value === kind ? null : kind; };
     /* Кнопки «отправить приглашение» по найденным контактам партнёра:
        письмо/звонок/чат уходят с устройства самого отправителя. */
     const contactLinks = computed(() => {
@@ -663,7 +672,7 @@ const ProposalPage = {
       setTimeout(() => (toast.value = ""), 2600);
     };
     const printPage = () => window.print();
-    return { card, logoBroken, error, toast, copy, link, respond, printPage, contactLinks };
+    return { card, logoBroken, error, toast, copy, link, respond, printPage, contactLinks, isCreator, preview, togglePreview };
   },
   template: `
     <div class="shell">
@@ -693,12 +702,16 @@ const ProposalPage = {
             </div>
           </div>
 
-          <div class="respond" v-if="card.status === 'pending'">
+          <div class="respond" v-if="card.status === 'pending' && !isCreator">
             <p class="respond-hint">Вы — адресат предложения? Ответьте одним нажатием:</p>
             <div class="btn-row" style="justify-content:center; margin-top:10px">
               <button class="btn" @click="respond('accept')">Принять</button>
               <button class="btn ghost" @click="respond('decline')">Отклонить</button>
             </div>
+          </div>
+          <div class="respond" v-else-if="card.status === 'pending' && isCreator">
+            <p class="respond-hint">Это ваша карточка — отправьте ссылку адресату.
+              Кнопки ответа видит только он.</p>
           </div>
           <div class="status-badge" :class="card.status" v-else>
             {{ card.status === 'accepted' ? '✓ Партнёр принял предложение' : 'Партнёр отклонил предложение' }}
@@ -708,9 +721,19 @@ const ProposalPage = {
             <img class="qr" :src="'/api/v1/proposals/' + card.id + '/qr.png'" alt="QR на предложение" />
             <div class="share-tools-btns">
               <button class="btn" @click="copy">Скопировать текст и ссылку</button>
-              <a class="btn ghost" :href="'/api/v1/proposals/' + card.id + '/download'" target="_blank">Купон для печати (PDF)</a>
+              <div class="pdf-line">
+                <a class="btn ghost" :href="'/api/v1/proposals/' + card.id + '/download'" target="_blank">Купон для клиентов (PDF)</a>
+                <button class="preview-link" @click="togglePreview('coupon')">{{ preview === 'coupon' ? 'скрыть' : 'посмотреть' }}</button>
+              </div>
+              <div class="pdf-line">
+                <a class="btn ghost" :href="'/api/v1/proposals/' + card.id + '/invitation'" target="_blank">Приглашение партнёру (PDF)</a>
+                <button class="preview-link" @click="togglePreview('invitation')">{{ preview === 'invitation' ? 'скрыть' : 'посмотреть' }}</button>
+              </div>
               <button class="btn ghost" @click="printPage">Печать</button>
             </div>
+          </div>
+          <div class="pdf-preview" v-if="preview">
+            <iframe :src="'/api/v1/proposals/' + card.id + (preview === 'coupon' ? '/download' : '/invitation')"></iframe>
           </div>
           <div class="send-contacts" v-if="contactLinks.length">
             <span class="send-hint">Открытые контакты партнёра — отправьте сразу:</span>

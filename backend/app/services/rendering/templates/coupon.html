@@ -27,11 +27,11 @@
   .f-sans  { font-family: "DejaVu", sans-serif; }
   .f-serif { font-family: "DejaVu Serif", serif; }
 
-  /* Print-friendly palettes: light card, theme accent for identity. */
-  .coupon { --accent: #8c5a28; --accent-ink: #6b441f; --accent-soft: #f3e7d7; }
-  .coupon.t-graphite { --accent: #33507d; --accent-ink: #2a4066; --accent-soft: #dde5f2; }
-  .coupon.t-ivory    { --accent: #b06a2c; --accent-ink: #8a5a2b; --accent-soft: #f0e2cf; }
-  .coupon.t-forest   { --accent: #3a6b4c; --accent-ink: #2d5540; --accent-soft: #dfe9e0; }
+  /* Print-friendly palettes: tinted card + solid accent header per theme. */
+  .coupon { --accent: #8c5a28; --accent-ink: #5d3a16; --accent-soft: #f3e7d7; --card: #fffaf2; }
+  .coupon.t-graphite { --accent: #33507d; --accent-ink: #22344f; --accent-soft: #dde5f2; --card: #f6f8fb; }
+  .coupon.t-ivory    { --accent: #b06a2c; --accent-ink: #7d4f20; --accent-soft: #f0e2cf; --card: #fbf4e4; }
+  .coupon.t-forest   { --accent: #3a6b4c; --accent-ink: #274a35; --accent-soft: #dfe9e0; --card: #f2f6f0; }
 
   .coupon {
     position: relative;
@@ -41,7 +41,7 @@
   .frame {
     position: absolute; top: 9mm; left: 9mm; right: 9mm; bottom: 9mm;
     border: 1.4mm solid var(--accent); border-radius: 6mm;
-    background: #fffdf9;
+    background: var(--card);
   }
   /* Frame preset: coupon ticket — dashed edge + punch notches. */
   .fr-ticket .frame { border-style: dashed; }
@@ -55,29 +55,23 @@
   /* Frame preset: minimal — no border, only the soft card. */
   .fr-minimal .frame { border: none; }
   .head {
-    position: absolute; top: 0; left: 0; right: 0; height: 26mm;
-    background: var(--accent-soft);
+    position: absolute; top: 0; left: 0; right: 0; height: 30mm;
+    background: var(--accent);
     border-radius: 4.6mm 4.6mm 0 0;
-    border-bottom: 0.5mm dashed var(--accent);
-    padding: 6mm 14mm 0 14mm;
+    border-bottom: 0.5mm dashed var(--accent-ink);
+    padding: 7mm 14mm 0 14mm;
   }
-  .title { font-size: 20pt; font-weight: bold; color: var(--accent-ink); }
-  .pair  { font-size: 10pt; color: var(--accent-ink); margin-top: 1.5mm; }
+  .title { font-size: 21pt; font-weight: bold; color: #fffdf6; }
+  .pair  { font-size: 10pt; color: rgba(255, 253, 246, 0.85); margin-top: 1.5mm; }
   .offer {
-    position: absolute; top: 34mm; left: 14mm; width: 115mm;
-    font-size: 15.5pt; font-weight: bold; line-height: 1.35; color: #33210f;
+    position: absolute; top: 40mm; left: 14mm; right: 14mm;
+    font-size: 19pt; font-weight: bold; line-height: 1.35;
+    color: var(--accent-ink); text-align: center;
   }
-  .qrbox {
-    position: absolute; right: 13mm; top: 33mm; width: 40mm;
-    text-align: center;
+  .offer::after {
+    content: ""; display: block; width: 42mm; height: 0;
+    border-top: 0.6mm solid var(--accent); margin: 5mm auto 0;
   }
-  .qrbox .qr-frame {
-    border: 1mm solid var(--accent); border-radius: 3mm;
-    padding: 3mm; background: #ffffff;
-  }
-  .qrbox img { width: 32mm; display: block; }
-  .qrbox .qr-caption { font-size: 7.6pt; color: var(--accent-ink); margin-top: 2mm; line-height: 1.3; }
-  .qrbox .qr-url { font-size: 6.6pt; color: #8a7358; margin-top: 1.2mm; word-wrap: break-word; }
   .footer {
     position: absolute; left: 14mm; right: 14mm; bottom: 7mm;
     font-size: 8.6pt; color: #6e553c;
@@ -97,11 +91,6 @@
         <div class="pair">{% if to_business_name %}Подарок для клиентов «{{ to_business_name }}»{% else %}Комплимент для вас{% endif %}</div>
       </div>
       <div class="offer">{{ offer_text }}</div>
-      <div class="qrbox">
-        <div class="qr-frame"><img src="{{ qr_data_uri }}" alt="QR"></div>
-        <div class="qr-caption">Свой бизнес? Такой же<br>купон — за 5 минут</div>
-        <div class="qr-url">{{ site_url }}</div>
-      </div>
       <div class="footer">
         Предъявите купон при оплате{% if from_address %} — {{ from_label }}, {{ from_address }}{% endif %}.{% if contact_text %} Вопросы: {{ contact_text }}{% endif %}
       </div>

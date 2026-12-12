@@ -14,8 +14,10 @@ from app.infrastructure.persistence.repositories import (
 )
 from app.infrastructure.storage.client import ObjectStorage
 from app.schemas.proposals import ProposalCreate, ProposalOut
-from app.services.rendering.coupon import CouponRenderer, CouponSpec
-from app.services.rendering.pitch import PitchContext, PitchRenderer
+from app.services.rendering.coupon import CouponSpec
+from app.services.rendering.invitation import InvitationSpec
+from app.services.rendering.pitch import PitchContext
+from app.services.rendering.renderers import ProposalRenderers
 
 
 class ProposalService:
@@ -27,8 +29,7 @@ class ProposalService:
         config: Settings,
         catalog_repo: CatalogRepository,
         proposal_repo: ProposalRepository,
-        pitch_renderer: PitchRenderer,
-        coupon_renderer: CouponRenderer,
+        renderers: ProposalRenderers,
         storage: ObjectStorage,
     ) -> None:
         """Wire repositories, renderers and the asset storage.
@@ -37,15 +38,13 @@ class ProposalService:
             config: App settings (logo limits).
             catalog_repo: Catalog repository.
             proposal_repo: Proposal repository.
-            pitch_renderer: Pitch text renderer.
-            coupon_renderer: PDF coupon renderer.
+            renderers: Pitch/PDF renderers bundle.
             storage: Object storage for logos.
         """
         self._config = config
         self._catalog_repo = catalog_repo
         self._proposal_repo = proposal_repo
-        self._pitch_renderer = pitch_renderer
-        self._coupon_renderer = coupon_renderer
+        self._renderers = renderers
         self._storage = storage
 
     async def create(self, body: ProposalCreate) -> ProposalOut:
@@ -62,7 +61,7 @@ class ProposalService:
         """
         from_niche, to_niche, mechanic, template = await self._resolve_inputs(body)
 
-        pitch_text = self._pitch_renderer.render(
+        pitch_text = self._renderers.pitch.render(
             template,
             PitchContext(
                 from_niche=from_niche,
@@ -205,10 +204,42 @@ class ProposalService:
             NotFoundError: No proposal with that id.
         """
         proposal = await self._require(proposal_id)
-        return self._coupon_renderer.render_qr(self._share_url(proposal, base_url))
+        return self._renderers.coupon.render_qr(self._share_url(proposal, base_url))
 
-    async def coupon_pdf(self, proposal_id: str, base_url: str) -> bytes:
-        """Render the printable coupon for a proposal.
+    async def coupon_pdf(self, proposal_id: str) -> bytes:
+        """Render the printable client coupon for a proposal.
+
+        Args:
+            proposal_id: Public proposal identifier.
+
+        Returns:
+            PDF bytes.
+
+        Raises:
+            NotFoundError: No proposal with that id.
+        """
+        proposal, from_niche, _, mechanic = await self._load(proposal_id)
+        from_label = proposal.from_business_name or from_niche.name
+        offer = proposal.offer_text.strip() or mechanic.default_offer
+
+        # The coupon is the client-facing artifact: issuer identity, the
+        # deal and where to redeem it — nothing else. No QR, no product
+        # pitch: the partner prints and hands these out to clients.
+        return self._renderers.coupon.render(
+            CouponSpec(
+                offer_text=offer,
+                from_label=from_label,
+                from_address=proposal.from_business_address,
+                to_business_name=proposal.to_business_name,
+                contact_text=proposal.contact_text,
+                theme=proposal.theme,
+                font=proposal.font,
+                frame=proposal.frame,
+            )
+        )
+
+    async def invitation_pdf(self, proposal_id: str, base_url: str) -> bytes:
+        """Render the partner invitation letter PDF.
 
         Args:
             proposal_id: Public proposal identifier.
@@ -220,24 +251,24 @@ class ProposalService:
         Raises:
             NotFoundError: No proposal with that id.
         """
-        proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
-        from_label = proposal.from_business_name or from_niche.name
-        offer = proposal.offer_text.strip() or mechanic.default_offer
+        proposal, from_niche, to_niche, _ = await self._load(proposal_id)
+        to_label = proposal.to_business_name or to_niche.name
+        author_line = ", ".join(
+            part for part in (proposal.author_name, proposal.from_business_name) if part
+        ) or None
 
-        # The coupon is the client-facing artifact: issuer identity, the
-        # deal and where to redeem it. The QR is the viral hook only — it
-        # points at the landing page for business owners among clients.
-        return self._coupon_renderer.render(
-            CouponSpec(
-                offer_text=offer,
-                from_label=from_label,
-                from_address=proposal.from_business_address,
-                to_business_name=proposal.to_business_name,
+        # The QR carries the proposal link: scanning it opens the public
+        # page where the partner answers in one tap.
+        return self._renderers.invitation.render(
+            InvitationSpec(
+                pitch_text=proposal.pitch_text,
+                pair_label=f"{from_niche.name} ↔ {to_niche.name}",
+                to_label=to_label,
+                author_line=author_line,
                 contact_text=proposal.contact_text,
-                site_url=base_url.rstrip("/") + "/",
+                share_url=self._share_url(proposal, base_url),
                 theme=proposal.theme,
                 font=proposal.font,
-                frame=proposal.frame,
             )
         )
 

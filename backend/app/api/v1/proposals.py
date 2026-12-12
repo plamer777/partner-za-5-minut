@@ -123,24 +123,48 @@ async def get_qr(
 @router.get("/proposals/{proposal_id}/download")
 async def download_coupon(
     proposal_id: str,
-    request: Request,
     service: ProposalService = Depends(get_proposal_service),
 ) -> Response:
     """Downloadable A5 coupon PDF for the proposal (for partner counters).
 
     Args:
         proposal_id: Public identifier.
-        request: Request (for the external base URL).
         service: Proposal use case.
 
     Returns:
         PDF document as an attachment.
     """
-    pdf = await service.coupon_pdf(proposal_id, str(request.base_url))
+    pdf = await service.coupon_pdf(proposal_id)
     return Response(
         content=pdf,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="coupon-{proposal_id}.pdf"'
+        },
+    )
+
+
+@router.get("/proposals/{proposal_id}/invitation")
+async def download_invitation(
+    proposal_id: str,
+    request: Request,
+    service: ProposalService = Depends(get_proposal_service),
+) -> Response:
+    """Downloadable invitation letter PDF for the partner (B2B artifact).
+
+    Args:
+        proposal_id: Public identifier.
+        request: Request (for the external base URL in the QR).
+        service: Proposal use case.
+
+    Returns:
+        PDF document as an attachment.
+    """
+    pdf = await service.invitation_pdf(proposal_id, str(request.base_url))
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="invitation-{proposal_id}.pdf"'
         },
     )

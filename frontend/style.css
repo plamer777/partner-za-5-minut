@@ -252,6 +252,14 @@ textarea { resize: vertical; min-height: 70px; }
 .share-tools::after { right: -10px; }
 .share-tools .qr { width: 92px; height: 92px; border-radius: 8px; background: #fff; padding: 4px; flex-shrink: 0; }
 .share-tools-btns { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-left: 1px dashed var(--t-line); padding-left: 20px; }
+.pdf-line { display: flex; align-items: center; gap: 10px; }
+.preview-link {
+  background: none; border: none; cursor: pointer; font: inherit; font-size: 0.8rem;
+  color: var(--t-soft); text-decoration: underline; text-underline-offset: 3px; padding: 0;
+}
+.preview-link:hover { color: var(--t-accent-text); }
+.pdf-preview { max-width: 640px; margin: 14px auto 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--t-line); }
+.pdf-preview iframe { display: block; width: 100%; height: 480px; border: none; background: #fff; }
 
 /* ---------- Каналы отправки приглашения ---------- */
 .send-contacts {

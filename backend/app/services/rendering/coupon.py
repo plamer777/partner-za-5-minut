@@ -1,6 +1,5 @@
 """Printable coupon: Jinja HTML template rendered to PDF via WeasyPrint."""
 
-import base64
 from pathlib import Path
 
 import weasyprint
@@ -20,7 +19,6 @@ class CouponSpec(BaseModel):
         from_address: Where the client redeems the coupon.
         to_business_name: Partner handing the coupon out, if concrete.
         contact_text: Optional contact line.
-        site_url: Public product link encoded into the QR (viral hook).
         theme: Card theme id (choco/graphite/ivory/forest).
         font: Typeface preset (sans/serif).
         frame: Border preset (classic/ticket/minimal).
@@ -33,7 +31,6 @@ class CouponSpec(BaseModel):
     from_address: str | None
     to_business_name: str | None
     contact_text: str | None
-    site_url: str
     theme: str = "choco"
     font: str = "sans"
     frame: str = "classic"
@@ -76,13 +73,8 @@ class CouponRenderer:
         Returns:
             PDF bytes.
         """
-        qr_data_uri = (
-            "data:image/png;base64,"
-            + base64.b64encode(self._qr_renderer.render(spec.site_url)).decode()
-        )
         html = self._env.get_template("coupon.html").render(
             **spec.model_dump(),
-            qr_data_uri=qr_data_uri,
             font_dir=self._font_dir.as_uri(),
         )
         return weasyprint.HTML(string=html).write_pdf()

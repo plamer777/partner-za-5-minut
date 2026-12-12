@@ -1,8 +1,10 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query
 
 from app.api.v1.deps import get_nearby_service
 from app.domain.exceptions import ValidationError
-from app.schemas.nearby import NearbyOut, SuggestOut
+from app.schemas.nearby import NearbyOut, NearbyQuery, SuggestOut
 from app.services.nearby_service import NearbyService
 
 router = APIRouter(tags=["nearby"])
@@ -27,26 +29,14 @@ async def suggest_addresses(
 
 @router.get("/nearby", response_model=NearbyOut)
 async def find_nearby(
-    *,
-    address: str | None = Query(
-        default=None, min_length=3, description="Address of your business"
-    ),
-    lat: float | None = Query(default=None, description="Picked latitude"),
-    lon: float | None = Query(default=None, description="Picked longitude"),
-    display: str | None = Query(
-        default=None, description="Chosen suggestion label"
-    ),
-    niche_slug: str = Query(..., description="Partner niche slug"),
+    params: Annotated[NearbyQuery, Query()],
     service: NearbyService = Depends(get_nearby_service),
 ) -> NearbyOut:
     """Find real businesses of the partner niche near the address.
 
     Args:
-        address: Free-form address (geocoded), or...
-        lat: ...coordinates picked from the autocomplete...
-        lon: ...paired with longitude...
-        display: ...and the suggestion label.
-        niche_slug: Partner niche slug.
+        params: Either a free-form address (geocoded) or the picked
+            coordinates + suggestion label, plus the partner niche slug.
         service: Nearby use case.
 
     Returns:
@@ -55,10 +45,10 @@ async def find_nearby(
     Raises:
         ValidationError: Neither an address nor a full coordinate set.
     """
-    if lat is not None and lon is not None:
+    if params.lat is not None and params.lon is not None:
         return await service.find_places_at(
-            lat, lon, display or "выбранная точка", niche_slug
+            params.lat, params.lon, params.display or "выбранная точка", params.niche_slug
         )
-    if address:
-        return await service.find_places(address, niche_slug)
+    if params.address:
+        return await service.find_places(params.address, params.niche_slug)
     raise ValidationError("address-or-coords")

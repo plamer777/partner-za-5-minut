@@ -19,8 +19,10 @@ from app.services.catalog_service import CatalogService
 from app.services.nearby_service import NearbyService
 from app.services.proposal_service import ProposalService
 from app.services.rendering.coupon import CouponRenderer
+from app.services.rendering.invitation import InvitationRenderer
 from app.services.rendering.pitch import PitchRenderer
 from app.services.rendering.qr import QrRenderer
+from app.services.rendering.renderers import ProposalRenderers
 
 
 class Container:
@@ -49,8 +51,11 @@ class Container:
         )
         self.geo_client: GeoSearchClient = geo_client or OsmClient(self._settings)
         self.storage: ObjectStorage = storage or MinioStorage(self._settings)
-        self.pitch_renderer = PitchRenderer()
-        self.coupon_renderer = CouponRenderer(self._settings, QrRenderer())
+        self.renderers = ProposalRenderers(
+            pitch=PitchRenderer(),
+            coupon=CouponRenderer(self._settings, QrRenderer()),
+            invitation=InvitationRenderer(self._settings, QrRenderer()),
+        )
 
     def open_session(self) -> AsyncSession:
         """Open a new session for a request or background operation.
@@ -86,8 +91,7 @@ class Container:
             config=self._settings,
             catalog_repo=CatalogRepository(session),
             proposal_repo=ProposalRepository(session),
-            pitch_renderer=self.pitch_renderer,
-            coupon_renderer=self.coupon_renderer,
+            renderers=self.renderers,
             storage=self.storage,
         )
 

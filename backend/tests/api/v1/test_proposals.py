@@ -266,3 +266,21 @@ async def test_qr_and_coupon_pdf_serve_binary_assets(
 
     missing = await http_client.get("/api/v1/proposals/nope/download")
     assert missing.status_code == 404
+
+
+async def test_invitation_pdf_serves_letter_with_qr(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """The partner letter is a real PDF; 404 for unknown proposals."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+    pid = created["id"]
+
+    pdf = await http_client.get(f"/api/v1/proposals/{pid}/invitation")
+    assert pdf.status_code == 200
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content[:5] == b"%PDF-"
+
+    missing = await http_client.get("/api/v1/proposals/nope/invitation")
+    assert missing.status_code == 404
