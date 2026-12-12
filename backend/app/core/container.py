@@ -4,7 +4,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.settings import Settings, settings
+from app.infrastructure.geo.chain_client import GeoClientChain
 from app.infrastructure.geo.client import GeoSearchClient
+from app.infrastructure.geo.geoapify_client import GeoapifyClient
 from app.infrastructure.geo.osm_client import OsmClient
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
@@ -50,13 +52,31 @@ class Container:
         self._session_factory = async_sessionmaker(
             self.engine, class_=AsyncSession, expire_on_commit=False
         )
-        self.geo_client: GeoSearchClient = geo_client or OsmClient(self._settings)
+        self.geo_client: GeoSearchClient = geo_client or self._build_geo_chain()
         self.storage: ObjectStorage = storage or MinioStorage(self._settings)
         self.renderers = ProposalRenderers(
             pitch=PitchRenderer(),
             coupon=CouponRenderer(self._settings, QrRenderer()),
             invitation=InvitationRenderer(self._settings, QrRenderer()),
         )
+
+    def _build_geo_chain(self) -> GeoSearchClient:
+        """Assemble the geo provider chain, most-reliable first.
+
+        With a Geoapify key configured the commercial provider answers
+        first (fast, stable); the free OSM endpoints stay as the backup —
+        and as the only provider without a key.
+
+        Returns:
+            Single client or a chain, depending on what's configured.
+        """
+        clients: list[GeoSearchClient] = []
+        if self._settings.GEOAPIFY_API_KEY:
+            clients.append(GeoapifyClient(self._settings))
+        clients.append(OsmClient(self._settings))
+        if len(clients) == 1:
+            return clients[0]
+        return GeoClientChain(clients)
 
     def open_session(self) -> AsyncSession:
         """Open a new session for a request or background operation.

@@ -44,6 +44,38 @@ NICHE_OSM_TAGS: dict[str, list[tuple[str, str]]] = {
     "repair": [("craft", "builder"), ("shop", "paint")],
 }
 
+# Partner niche slug -> Geoapify Places API categories.
+# Approximations: no dedicated hairdresser/yoga/photographer categories
+# exist — service.beauty and sport.fitness cover them.
+NICHE_GEOAPIFY_CATEGORIES: dict[str, list[str]] = {
+    "coffee": ["catering.cafe"],
+    "cafe": ["catering.restaurant", "catering.cafe"],
+    "flowers": ["commercial.florist"],
+    "photo": ["commercial.hobby.photo"],
+    "fitness": ["sport.fitness"],
+    "yoga": ["sport.fitness"],
+    "salon": ["service.beauty"],
+    "barbershop": ["service.beauty"],
+    "spa": ["service.beauty.spa", "leisure.spa"],
+    "cosmetology": ["service.beauty"],
+    "dental": ["healthcare.dentist"],
+    "kids": ["childcare.kindergarten", "commercial.toy_and_game"],
+    "clothes": ["commercial.clothing"],
+    "pet": ["pet.shop", "pet.veterinary"],
+    "auto": ["service.vehicle.car_wash", "service.vehicle.repair.car"],
+    "furniture": ["commercial.furniture_and_interior"],
+    "repair": ["commercial.houseware_and_hardware"],
+}
+
+# Niche OSM tag set -> Geoapify categories, keyed by the whole tag set:
+# `amenity=cafe` means catering.cafe for the coffee niche but reaches
+# catering.restaurant too for the cafe niche — the set keeps it intact.
+TAGSET_TO_GEOAPIFY: dict[frozenset, list[str]] = {
+    frozenset(osm_tags): NICHE_GEOAPIFY_CATEGORIES[slug]
+    for slug, osm_tags in NICHE_OSM_TAGS.items()
+    if slug in NICHE_GEOAPIFY_CATEGORIES
+}
+
 # Degrees of latitude per metre — constant everywhere on Earth;
 # used by the POI adjacency bounding-box prefilter.
 LAT_DEGREES_PER_M = 1 / 111_320
@@ -109,6 +141,11 @@ class Settings(BaseSettings):
     OSM_SUGGEST_LIMIT: int = 6
     # Nominatim reverse-lookup endpoint for POI addresses.
     OSM_NOMINATIM_LOOKUP_URL: str = "https://nominatim.openstreetmap.org/lookup"
+
+    # Geoapify — commercial-grade provider on free tier (~3000 req/day),
+    # first in the client chain; OSM mirrors stay as the backup.
+    GEOAPIFY_API_KEY: str | None = None
+    GEOAPIFY_BASE_URL: str = "https://api.geoapify.com"
 
     # Co-location measurement (Celery job): share of from-niche POIs with
     # a to-niche POI inside the radius, per city bbox (s, w, n, e).
