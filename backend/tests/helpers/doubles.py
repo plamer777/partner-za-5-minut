@@ -16,11 +16,14 @@ class FakeGeoClient(GeoSearchClient):
         """Start with an empty script and call log."""
         self.geocode_result: dict | None = None
         self.geocode_error: Exception | None = None
+        self.suggest_result: list[dict] = []
+        self.suggest_error: Exception | None = None
         self.places_result: list[dict] = []
         self.places_error: Exception | None = None
         self.lookup_result: dict[str, str] = {}
         self.lookup_error: Exception | None = None
         self.geocode_calls: list[str] = []
+        self.suggest_calls: list[str] = []
         self.places_calls: list[tuple[float, float, list[tuple[str, str]], int]] = []
         self.lookup_calls: list[list[str]] = []
         self.closed = False
@@ -41,6 +44,24 @@ class FakeGeoClient(GeoSearchClient):
         if self.geocode_error is not None:
             raise self.geocode_error
         return self.geocode_result
+
+    async def suggest(self, query: str, limit: int) -> list[dict]:
+        """Return scripted suggestion results, recording the call.
+
+        Args:
+            query: Partial address from the request.
+            limit: Max candidates (ignored by the script).
+
+        Returns:
+            Scripted suggestions.
+
+        Raises:
+            Exception: Scripted error.
+        """
+        self.suggest_calls.append(query)
+        if self.suggest_error is not None:
+            raise self.suggest_error
+        return self.suggest_result[:limit]
 
     async def find_places(
         self,

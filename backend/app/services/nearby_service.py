@@ -2,14 +2,22 @@
 
 import math
 
-from app.core.settings import NICHE_OSM_TAGS, Settings
+from app.core.settings import NICHE_OSM_TAGS, OSM_CONTACT_TAGS, Settings
 from app.domain.exceptions import ExternalServiceError, NotFoundError
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     GeoCacheRepository,
 )
-from app.schemas.nearby import NearbyOut, NearbyPlace
+from app.schemas.nearby import (
+    AddressSuggestion,
+    NearbyOut,
+    NearbyPlace,
+    SuggestOut,
+)
+
+# OSM tag aliases carrying each public contact channel live in settings
+# (OSM_CONTACT_TAGS) — constants belong in one approved module.
 
 
 class NearbyService:
@@ -35,6 +43,32 @@ class NearbyService:
         self._catalog_repo = catalog_repo
         self._geo_cache_repo = geo_cache_repo
 
+    async def suggest_addresses(self, query: str) -> SuggestOut:
+        """Autocomplete address candidates for the wizard input.
+
+        Args:
+            query: Partial address the user is typing.
+
+        Returns:
+            Ordered candidates, empty list on no match.
+        """
+        cache_key = "sug:" + query.strip().lower()
+        cached = await self._geo_cache_repo.get_payload(cache_key)
+        if cached is not None:
+            return SuggestOut(
+                query=query,
+                suggestions=[AddressSuggestion(**hit) for hit in cached],
+            )
+
+        hits = await self._geo_client.suggest(
+            query, self._config.OSM_SUGGEST_LIMIT
+        )
+        await self._geo_cache_repo.put_payload(cache_key, hits)
+        return SuggestOut(
+            query=query,
+            suggestions=[AddressSuggestion(**hit) for hit in hits],
+        )
+
     async def find_places(self, address: str, niche_slug: str) -> NearbyOut:
         """Find named businesses of the partner niche near the address.
 
@@ -48,23 +82,63 @@ class NearbyService:
         Raises:
             NotFoundError: Unknown niche or unresolvable address.
         """
-        niche = await self._catalog_repo.find_niche(niche_slug)
-        if niche is None:
-            raise NotFoundError("niche", niche_slug)
-
-        tags = NICHE_OSM_TAGS.get(niche_slug, [])
+        await self._niche_tags(niche_slug)
         geo = await self._geocode_cached(address)
         if geo is None:
             raise NotFoundError("address", address)
+        return await self.find_places_at(
+            geo["lat"], geo["lon"], geo["display"], niche_slug, query=address
+        )
 
-        elements = await self._overpass_cached(geo["lat"], geo["lon"], tags, niche_slug)
-        places = self._to_places(elements, geo["lat"], geo["lon"], tags)
+    async def find_places_at(
+        self,
+        lat: float,
+        lon: float,
+        display: str,
+        niche_slug: str,
+        query: str | None = None,
+    ) -> NearbyOut:
+        """Find businesses near a point already picked via autocomplete.
+
+        Args:
+            lat: Latitude chosen from suggestions.
+            lon: Longitude chosen from suggestions.
+            display: Human-readable address of the point.
+            niche_slug: Partner niche slug.
+            query: Original free-form query (echoed in the response).
+
+        Returns:
+            Resolved address and places sorted by distance.
+
+        Raises:
+            NotFoundError: Unknown niche.
+        """
+        tags = await self._niche_tags(niche_slug)
+        elements = await self._overpass_cached(lat, lon, tags, niche_slug)
+        places = self._to_places(elements, lat, lon, tags)
         places = await self._enrich_addresses(places)
         return NearbyOut(
-            query=address,
-            resolved_address=geo["display"],
+            query=query or display,
+            resolved_address=display,
             places=[place for _, place in places][: self._config.NEARBY_LIMIT],
         )
+
+    async def _niche_tags(self, niche_slug: str) -> list[tuple[str, str]]:
+        """Resolve the niche's OSM tag set or raise 404 before any IO.
+
+        Args:
+            niche_slug: Partner niche slug.
+
+        Returns:
+            (key, value) OSM tag pairs of the niche.
+
+        Raises:
+            NotFoundError: Unknown niche.
+        """
+        niche = await self._catalog_repo.find_niche(niche_slug)
+        if niche is None:
+            raise NotFoundError("niche", niche_slug)
+        return NICHE_OSM_TAGS.get(niche_slug, [])
 
     async def _geocode_cached(self, address: str) -> dict | None:
         """Geocode with cache; misses and negatives both cached upstream.
@@ -208,6 +282,7 @@ class NearbyService:
                             lat, lon, float(el_lat), float(el_lon)
                         ),
                         address=self._format_address(el_tags),
+                        **self._extract_contacts(el_tags),
                     ),
                 )
             )
@@ -234,6 +309,24 @@ class NearbyService:
         dl = math.radians(lon2 - lon1)
         a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
         return int(2 * earth_r * math.asin(math.sqrt(a)))
+
+    @staticmethod
+    def _extract_contacts(tags: dict) -> dict:
+        """Pull public contact channels off the element's OSM tags.
+
+        Args:
+            tags: Overpass element tags.
+
+        Returns:
+            {phone?, website?, email?, telegram?, instagram?} — only
+            channels actually present on the object.
+        """
+        contacts = {}
+        for channel, aliases in OSM_CONTACT_TAGS.items():
+            value = next((tags[a] for a in aliases if tags.get(a)), None)
+            if value:
+                contacts[channel] = value
+        return contacts
 
     @staticmethod
     def _format_address(tags: dict) -> str | None:

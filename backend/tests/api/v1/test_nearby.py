@@ -138,6 +138,111 @@ async def test_lookup_failure_degrades_to_missing_addresses(
     assert response.json()["places"][0]["address"] is None
 
 
+async def test_suggest_returns_candidates_and_caches(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+) -> None:
+    """Autocomplete proxies the provider candidates; repeat hits cache."""
+    fake_geo.suggest_result = [
+        {"lat": 55.76, "lon": 37.61, "display": "Москва, Тверская, 1"},
+        {"lat": 55.77, "lon": 37.62, "display": "Москва, Тверская, 2"},
+    ]
+
+    first = await http_client.get("/api/v1/nearby/suggest", params={"q": "тверская"})
+    assert first.status_code == 200
+    assert [s["display"] for s in first.json()["suggestions"]] == [
+        "Москва, Тверская, 1",
+        "Москва, Тверская, 2",
+    ]
+
+    second = await http_client.get("/api/v1/nearby/suggest", params={"q": "тверская"})
+    assert second.json()["suggestions"] == first.json()["suggestions"]
+    assert len(fake_geo.suggest_calls) == 1
+
+
+async def test_suggest_short_query_is_rejected_by_schema(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+) -> None:
+    """Queries under 3 chars are schema-422 and never reach the provider."""
+    response = await http_client.get("/api/v1/nearby/suggest", params={"q": "мо"})
+    assert response.status_code == 422
+    assert len(fake_geo.suggest_calls) == 0
+
+
+async def test_nearby_by_coords_skips_geocoding(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+) -> None:
+    """A picked suggestion's lat/lon goes straight to the places search."""
+    fake_geo.places_result = [
+        osm_place("Кофейня рядом", 55.756, 37.617, amenity="cafe")
+    ]
+
+    response = await http_client.get(
+        "/api/v1/nearby",
+        params={
+            "lat": CENTER_LAT,
+            "lon": CENTER_LON,
+            "display": "Москва, Тверская, 1",
+            "niche_slug": "coffee",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["resolved_address"] == "Москва, Тверская, 1"
+    assert len(fake_geo.geocode_calls) == 0
+    assert len(fake_geo.places_calls) == 1
+
+
+async def test_nearby_without_address_or_coords_is_422(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+) -> None:
+    """Neither address nor a full coordinate set → validation 422."""
+    response = await http_client.get(
+        "/api/v1/nearby", params={"niche_slug": "coffee"}
+    )
+    assert response.status_code == 422
+    assert len(fake_geo.places_calls) == 0
+
+
+async def test_places_carry_open_contacts_from_osm_tags(
+    http_client: httpx.AsyncClient,
+    fake_geo: FakeGeoClient,
+) -> None:
+    """contact:* and plain contact tags surface on the found place."""
+    fake_geo.geocode_result = geocode_result(CENTER_LAT, CENTER_LON, "Москва")
+    fake_geo.places_result = [
+        osm_place(
+            "Связная кофейня",
+            55.756,
+            37.617,
+            amenity="cafe",
+            **{
+                "contact:phone": "+7 495 111-22-33",
+                "website": "https://coffee.example",
+                "contact:email": "hi@coffee.example",
+                "contact:telegram": "@coffee",
+            },
+        ),
+        osm_place("Тихая кофейня", 55.757, 37.618, amenity="cafe"),
+    ]
+
+    response = await http_client.get(
+        "/api/v1/nearby", params={"address": "Москва", "niche_slug": "coffee"}
+    )
+
+    assert response.status_code == 200
+    by_name = {p["name"]: p for p in response.json()["places"]}
+    talkative = by_name["Связная кофейня"]
+    assert talkative["phone"] == "+7 495 111-22-33"
+    assert talkative["website"] == "https://coffee.example"
+    assert talkative["email"] == "hi@coffee.example"
+    assert talkative["telegram"] == "@coffee"
+    assert by_name["Тихая кофейня"]["phone"] is None
+
+
 async def test_repeated_request_hits_cache_without_geo_calls(
     http_client: httpx.AsyncClient,
     fake_geo: FakeGeoClient,

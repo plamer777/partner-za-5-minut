@@ -1,7 +1,7 @@
 /* «Партнёр за 5 минут» — мастер кросс-маркетингового предложения.
    Vue 3 + vue-router через CDN, без сборки. API — FastAPI на том же хосте. */
 
-const { createApp, ref, computed, onMounted, watch } = Vue;
+const { createApp, ref, computed, onMounted, watch, reactive } = Vue;
 const { createRouter, createWebHashHistory } = VueRouter;
 
 const api = {
@@ -34,9 +34,36 @@ const THEMES = [
   { id: "ivory", name: "Слоновая кость", color: "#f7f1e4" },
   { id: "forest", name: "Лес", color: "#1e2a21" },
 ];
+const FONTS = [
+  { id: "sans", name: "Гротеск" },
+  { id: "serif", name: "Антиква" },
+];
+const FRAMES = [
+  { id: "classic", name: "Классическая" },
+  { id: "ticket", name: "Купонная" },
+  { id: "minimal", name: "Минимум" },
+];
+/* Готовые формулировки оффера — клик подставляет текст, цифры правятся. */
+const OFFER_PRESETS = [
+  "скидка 10% на любую услугу",
+  "сертификат 300₽ к чеку",
+  "комплимент к заказу",
+  "скидка 15% на первый визит",
+  "вторая услуга за полцены",
+];
 
-/* Выборы мастера между шагами (чтобы не дёргать API повторно). */
-const wizard = { from: null, to: null, mechanic: null, place: null };
+/* Выборы мастера между шагами: слаги для навигации пилюлей,
+   объекты — чтобы не дёргать API повторно. */
+const wizard = { fromSlug: null, toSlug: null, mechSlug: null, to: null, mechanic: null };
+
+/* Черновик шага 4 живёт на уровне модуля: переходы назад/вперёд
+   перемонтируют компонент, но введённое не теряется. Сбрасывается
+   только когда пользователь меняет выбор выше по воронке. */
+const draft = reactive({
+  address: "", picked: null, places: null, resolved: "", selected: null,
+  offer: "", author: "", fromBusiness: "", contact: "",
+  theme: "choco", font: "sans", frame: "classic",
+});
 
 /* Человекочитаемые подписи для сырых OSM-категорий. */
 const CATEGORY_LABELS = {
@@ -78,14 +105,29 @@ const BackLink = {
   template: `<a class="back-link" href="#" @click.prevent="go">← {{ label }}</a>`,
 };
 
+/* Пилюли шагов — ссылки: можно вернуться назад или прыгнуть вперёд
+   к уже пройденному шагу. Непройденные шаги остаются текстом. */
 const StepPills = {
-  props: ["active", "done"],
+  props: ["active"],
+  setup() {
+    const href = (i) => {
+      const w = wizard;
+      if (i === 0) return "#/";
+      if (i === 1) return w.fromSlug ? "#/fit/" + w.fromSlug : null;
+      if (i === 2) return w.fromSlug && w.toSlug ? "#/mech/" + w.fromSlug + "/" + w.toSlug : null;
+      if (i === 3) return w.fromSlug && w.toSlug && w.mechSlug
+        ? "#/offer/" + w.fromSlug + "/" + w.toSlug + "/" + w.mechSlug : null;
+      return null;
+    };
+    return { href };
+  },
   template: `
     <div class="steps">
-      <span v-for="(s, i) in ['Ваша ниша','Кому предложить','Механика','Оффер и адресат']" :key="i"
-        :class="['step-pill', { on: i === active, done: i < active }]">
-        {{ i + 1 }}. {{ s }}
-      </span>
+      <template v-for="(s, i) in ['Ваша ниша','Кому предложить','Механика','Оффер и адресат']" :key="i">
+        <a v-if="href(i) && i !== active" :href="href(i)"
+           :class="['step-pill', 'link', { done: i < active }]">{{ i + 1 }}. {{ s }}</a>
+        <span v-else :class="['step-pill', { on: i === active, done: i < active }]">{{ i + 1 }}. {{ s }}</span>
+      </template>
     </div>`,
 };
 
@@ -102,7 +144,17 @@ const StepNiches = {
         error.value = "Не удалось загрузить каталог ниш. Обновите страницу.";
       }
     });
-    return { niches, error };
+    // Новая ниша делает выборы ниже по воронке устаревшими — сбрасываем
+    // только их, черновик шага 4 (оффер, контакты, оформление) живёт.
+    const pick = (n) => {
+      if (wizard.fromSlug && wizard.fromSlug !== n.slug) {
+        wizard.to = null; wizard.mechanic = null;
+        wizard.toSlug = null; wizard.mechSlug = null;
+        draft.offer = ""; draft.places = null; draft.selected = null;
+      }
+      wizard.fromSlug = n.slug;
+    };
+    return { niches, error, pick };
   },
   template: `
     <div class="shell">
@@ -120,7 +172,7 @@ const StepNiches = {
       <err-box :msg="error" />
       <loader v-if="!niches && !error" />
       <div class="grid" v-if="niches">
-        <a v-for="(n, i) in niches" :key="n.slug" class="card" :style="{ '--i': i }" :href="'#/fit/' + n.slug">
+        <a v-for="(n, i) in niches" :key="n.slug" class="card" :style="{ '--i': i }" :href="'#/fit/' + n.slug" @click="pick(n)">
           <span class="emoji">{{ n.emoji }}</span>
           <h3>{{ n.name }}</h3>
           <span class="sub">{{ n.audience }}</span>
@@ -154,8 +206,21 @@ const StepPartners = {
     onMounted(load);
     // Router переиспользует компонент при смене параметра — перезагружаем.
     watch(() => props.from, load);
-    const pick = (p) => { wizard.to = p; };
-    return { partners, error, pick };
+    wizard.fromSlug = props.from;
+    // Другой партнёр — другая ниша поиска: список мест и механика устарели.
+    const pick = (p) => {
+      if (wizard.toSlug && wizard.toSlug !== p.slug) {
+        wizard.mechSlug = null; wizard.mechanic = null;
+        draft.places = null; draft.selected = null; draft.resolved = "";
+        draft.offer = "";
+      }
+      wizard.toSlug = p.slug; wizard.to = p;
+    };
+    const info = ref(null);
+    const showInfo = (p) => {
+      info.value = { name: p.name, pct: p.measured_pct, total: p.measured_total };
+    };
+    return { partners, error, pick, info, showInfo };
   },
   template: `
     <div class="shell">
@@ -164,8 +229,8 @@ const StepPartners = {
       <step-pills :active="1" />
       <h2 class="page-title">Кому предложить партнёрство</h2>
       <p class="lead">Эти ниши <strong>делят вашу аудиторию</strong> и не отбирают клиентов.
-        Метрика — реальное соседство: замерено по OpenStreetMap, у какой доли бизнесов
-        вашей ниши такой партнёр находится в 300 м.</p>
+        Проценты — измеренное соседство: доля бизнесов, у которых такой партнёр
+        в радиусе 300 м. <a class="lead-link" href="#/method">Как мы считаем →</a></p>
       <err-box :msg="error" />
       <loader v-if="!partners && !error" />
       <div class="grid" v-if="partners">
@@ -174,11 +239,22 @@ const StepPartners = {
           <span class="emoji">{{ p.emoji }}</span>
           <h3>{{ p.name }}</h3>
           <span class="why">{{ p.why }}</span>
-          <span v-if="p.measured_pct !== null" class="score-badge measured"
-                :title="'Замер OSM: у ' + p.measured_pct + '% бизнесов вашей ниши такой партнёр в 300 м (выборка ' + p.measured_total + ')'">
-            {{ p.measured_pct }}% рядом · замер OSM</span>
+          <span v-if="p.measured_pct !== null" class="score-badge measured" role="button"
+                title="Что значит этот процент — нажмите" @click.prevent.stop="showInfo(p)">
+            {{ p.measured_pct }}% рядом ⓘ</span>
           <span v-else class="score-badge curated">экспертная оценка · {{ p.score }}/100</span>
         </a>
+      </div>
+
+      <div class="modal-overlay" v-if="info" @click.self="info = null">
+        <div class="modal-card" role="dialog" aria-modal="true">
+          <h3>Что значит «{{ info.pct }}% рядом»</h3>
+          <p>По открытым картам мы посчитали, у какой доли бизнесов вашей ниши
+            «{{ info.name }}» находится в радиусе 300 м — это 2–3 минуты пешком.
+            Замер по двум городам, выборка {{ info.total }} бизнесов.</p>
+          <p><a class="lead-link" href="#/method">Подробнее о методике →</a></p>
+          <button class="btn ghost" @click="info = null">Понятно</button>
+        </div>
       </div>
     </div>`,
 };
@@ -203,7 +279,17 @@ const StepMechanics = {
     };
     onMounted(load);
     watch(() => [props.from, props.to], load);
-    const pick = (m) => { wizard.mechanic = m; };
+    wizard.fromSlug = props.from; wizard.toSlug = props.to;
+    // Свежий дефолт подставляем, пока пользователь оффер не редактировал.
+    const pick = (m) => {
+      const prev = wizard.mechanic;
+      if (!prev || prev.slug !== m.slug) {
+        if (!draft.offer || (prev && draft.offer === prev.default_offer)) {
+          draft.offer = m.default_offer;
+        }
+      }
+      wizard.mechanic = m; wizard.mechSlug = m.slug;
+    };
     return { mechanics, error, pick };
   },
   template: `
@@ -228,25 +314,94 @@ const StepMechanics = {
 };
 
 /* ---------- Шаг 4: адресат и оффер ---------- */
+/* Контактные каналы из OSM-тегов → словарь для предложения. */
+function placeContacts(p) {
+  if (!p) return null;
+  const c = {};
+  for (const k of ["phone", "website", "email", "telegram", "instagram"]) {
+    if (p[k]) c[k] = p[k];
+  }
+  return Object.keys(c).length ? c : null;
+}
+
+/* ---------- Шаг 4: адресат и оффер ---------- */
 const StepOffer = {
   components: { Loader, ErrBox, StepPills, BackLink },
   props: ["from", "to", "mech"],
   setup(props) {
-    const address = ref("");
-    const places = ref(null);
-    const resolved = ref("");
+    wizard.fromSlug = props.from; wizard.toSlug = props.to; wizard.mechSlug = props.mech;
+    if (!draft.offer && wizard.mechanic) draft.offer = wizard.mechanic.default_offer;
+    const suggestions = ref(null);
     const searching = ref(false);
-    const selected = ref(null);
-    const offer = ref(wizard.mechanic ? wizard.mechanic.default_offer : "");
-    const author = ref("");
-    const fromBusiness = ref("");
-    const contact = ref("");
-    const theme = ref("choco");
     const logoFile = ref(null);
     const logoPreview = ref(null);
     const error = ref("");
     const sending = ref(false);
     const router = VueRouter.useRouter();
+    let debounceTimer = null;
+
+    const fetchSuggestions = async () => {
+      const q = draft.address.trim();
+      if (q.length < 3 || draft.picked) return;
+      try {
+        const data = await api.get(`/nearby/suggest?q=${encodeURIComponent(q)}`);
+        // Ответ пришёл к уже переписанному запросу — не мешать пользователю.
+        if (q !== draft.address.trim()) return;
+        suggestions.value = data.suggestions;
+      } catch (e) {
+        suggestions.value = [];
+      }
+    };
+
+    // Подсказки после паузы в наборе; выбор адреса — только из списка.
+    // Подстановка выбранного варианта сброса не требует.
+    watch(() => draft.address, () => {
+      if (draft.picked && draft.address === draft.picked.display) {
+        suggestions.value = null;
+        return;
+      }
+      draft.picked = null;
+      draft.places = null;
+      draft.resolved = "";
+      clearTimeout(debounceTimer);
+      if (draft.address.trim().length >= 3) {
+        debounceTimer = setTimeout(fetchSuggestions, 350);
+      } else {
+        suggestions.value = null;
+      }
+    });
+
+    const search = async () => {
+      if (!draft.picked || searching.value) return;
+      searching.value = true;
+      error.value = "";
+      draft.places = null;
+      try {
+        const data = await api.get(
+          `/nearby?lat=${draft.picked.lat}&lon=${draft.picked.lon}` +
+          `&display=${encodeURIComponent(draft.picked.display)}&niche_slug=${props.to}`
+        );
+        draft.resolved = data.resolved_address;
+        draft.places = data.places;
+      } catch (e) {
+        error.value = "Поиск рядом временно недоступен — можно продолжить без выбора бизнеса.";
+        draft.places = [];
+      } finally {
+        searching.value = false;
+      }
+    };
+
+    const pickAddress = async (s) => {
+      draft.picked = s;
+      draft.address = s.display;
+      suggestions.value = null;
+      await search();
+    };
+
+    // Вернулись со сменой ниши-партнёра: адрес помним, места ищем заново.
+    onMounted(() => {
+      if (draft.picked && draft.places === null) search();
+    });
 
     const onLogo = (e) => {
       const file = e.target.files[0];
@@ -259,27 +414,6 @@ const StepOffer = {
       }
     };
 
-    const search = async () => {
-      if (address.value.trim().length < 3 || searching.value) return;
-      searching.value = true;
-      error.value = "";
-      places.value = null;
-      try {
-        const data = await api.get(
-          `/nearby?address=${encodeURIComponent(address.value)}&niche_slug=${props.to}`
-        );
-        resolved.value = data.resolved_address;
-        places.value = data.places;
-      } catch (e) {
-        error.value = e.status === 404
-          ? "Адрес не нашёлся — уточните город и улицу. Можно продолжить и без конкретного адресата."
-          : "Поиск рядом временно недоступен — можно продолжить без выбора бизнеса.";
-        places.value = [];
-      } finally {
-        searching.value = false;
-      }
-    };
-
     const submit = async () => {
       if (sending.value) return;
       sending.value = true;
@@ -289,13 +423,17 @@ const StepOffer = {
           from_slug: props.from,
           to_slug: props.to,
           mechanic_slug: props.mech,
-          to_business_name: selected.value ? selected.value.name : null,
-          to_business_address: selected.value ? selected.value.address : null,
-          author_name: author.value.trim() || null,
-          from_business_name: fromBusiness.value.trim() || null,
-          contact_text: contact.value.trim() || null,
-          offer_text: offer.value,
-          theme: theme.value,
+          to_business_name: draft.selected ? draft.selected.name : null,
+          to_business_address: draft.selected ? draft.selected.address : null,
+          to_business_contacts: placeContacts(draft.selected),
+          author_name: draft.author.trim() || null,
+          from_business_name: draft.fromBusiness.trim() || null,
+          from_business_address: draft.picked ? draft.picked.display : null,
+          contact_text: draft.contact.trim() || null,
+          offer_text: draft.offer,
+          theme: draft.theme,
+          font: draft.font,
+          frame: draft.frame,
         });
         if (logoFile.value) {
           try { await api.upload(`/proposals/${card.id}/logo`, logoFile.value); } catch (e) { /* logo is optional */ }
@@ -308,9 +446,10 @@ const StepOffer = {
     };
 
     return {
-      address, places, resolved, searching, selected, offer, author,
-      fromBusiness, contact, theme, logoPreview, error, sending,
-      search, submit, categoryLabel, onLogo, THEMES,
+      draft, suggestions, searching,
+      logoPreview, error, sending,
+      pickAddress, submit, categoryLabel, onLogo, placeContacts,
+      THEMES, FONTS, FRAMES, OFFER_PRESETS,
     };
   },
   template: `
@@ -319,26 +458,32 @@ const StepOffer = {
       <div class="nav-row"><back-link :to="'/mech/' + from + '/' + to" label="Назад к механикам" /></div>
       <step-pills :active="3" />
       <h2 class="page-title">Кому адресовано предложение</h2>
-      <p class="lead">Введите адрес вашего бизнеса — найдём <strong>реальные</strong> подходящие бизнесы рядом. Или пропустите и отправьте предложение «в нишу».</p>
+      <p class="lead">Ниша партнёра выбрана — теперь найдём <strong>конкретный бизнес</strong>.
+        Укажите адрес вашего бизнеса: покажем подходящие заведения в радиусе 300 м,
+        и вы выберете адресата. Можно пропустить — получится общее предложение по нише.</p>
       <err-box :msg="error" />
 
       <div class="form-block">
-        <label>Ваш адрес</label>
-        <input type="text" v-model="address" placeholder="Например: Екатеринбург, улица Ленина 10"
-               @keyup.enter="search" />
-        <div class="field-hint">Нажмите Enter или кнопку — поиск по OpenStreetMap</div>
-        <div class="btn-row" style="margin-top:12px">
-          <button class="btn ghost" @click="search" :disabled="searching">
-            {{ searching ? "Ищем рядом…" : "Найти бизнесы рядом" }}
-          </button>
+        <label>Адрес вашего бизнеса</label>
+        <div class="addr-wrap">
+          <input type="text" v-model="draft.address" autocomplete="off"
+                 placeholder="Начните вводить: Екатеринбург, Ленина 10…" />
+          <div class="addr-suggest" v-if="suggestions && !draft.picked">
+            <button v-for="(s, i) in suggestions" :key="i" type="button"
+                    class="addr-option" @click="pickAddress(s)">{{ s.display }}</button>
+            <div class="addr-option muted" v-if="!suggestions.length">Не нашлось — уточните город и улицу</div>
+          </div>
         </div>
+        <div class="field-hint">Выберите адрес из подсказок — и сразу найдём заведения рядом</div>
+        <div class="field-hint" v-if="searching" style="margin-top:10px">Ищем заведения рядом…</div>
 
-        <div class="places" v-if="places !== null">
-          <div v-if="resolved" class="field-hint" style="margin-bottom:4px">Найден адрес: {{ resolved }}</div>
-          <div v-if="!places.length" class="place none">
+        <div class="places" v-if="draft.places !== null">
+          <div v-if="draft.resolved" class="field-hint" style="margin-bottom:4px">Ваш адрес: {{ draft.resolved }}</div>
+          <div class="field-hint" v-if="draft.places.length" style="margin-bottom:4px; font-weight:600; color:var(--ink)">Рядом с вами — выберите адресата:</div>
+          <div v-if="!draft.places.length" class="place none">
             <span class="pin">🗺</span><span>Рядом ничего не нашлось — можно отправить предложение без конкретного адресата.</span>
           </div>
-          <div v-for="(p, i) in places" :key="i" class="place" :class="{ sel: selected === p }" :style="{ '--i': i }" @click="selected = p">
+          <div v-for="(p, i) in draft.places" :key="i" class="place" :class="{ sel: draft.selected === p }" :style="{ '--i': i }" @click="draft.selected = p">
             <span class="pin">📍</span>
             <span>
               <span class="name">{{ p.name }}</span><br>
@@ -346,32 +491,60 @@ const StepOffer = {
             </span>
             <span class="dist">{{ p.distance_m }} м</span>
           </div>
-          <div class="place none" :class="{ sel: selected === null && places.length }" @click="selected = null" v-if="places.length">
+          <div class="place none" :class="{ sel: draft.selected === null && draft.places.length }" @click="draft.selected = null" v-if="draft.places.length">
             <span class="pin">✉️</span><span>Без конкретного бизнеса — общее предложение по нише</span>
           </div>
+        </div>
+        <div class="field-hint" v-if="draft.selected && placeContacts(draft.selected)" style="margin-top:10px">
+          Нашлись открытые контакты — приглашение можно будет отправить прямо с карточки:
+          {{ Object.keys(placeContacts(draft.selected)).join(', ') }}
         </div>
       </div>
 
       <div class="form-block">
         <label>Что вы предлагаете (оффер)</label>
-        <textarea v-model="offer" placeholder="Например: скидка 10% на любую услугу"></textarea>
+        <div class="pill-row" style="margin-bottom:10px">
+          <button v-for="p in OFFER_PRESETS" :key="p" type="button"
+                  class="opt-pill" :class="{ sel: draft.offer === p }"
+                  @click="draft.offer = p">{{ p }}</button>
+        </div>
+        <textarea v-model="draft.offer" placeholder="Или напишите свой вариант — цифры замените под себя"></textarea>
       </div>
 
       <div class="form-block">
         <label>О вас</label>
-        <input type="text" v-model="fromBusiness" placeholder="Название вашего бизнеса, например: салон «Ласка»" />
-        <input type="text" v-model="author" placeholder="Ваше имя" style="margin-top:10px" />
-        <input type="text" v-model="contact" placeholder="Контакт для ответа: телефон или Telegram" style="margin-top:10px" />
+        <input type="text" v-model="draft.fromBusiness" placeholder="Название вашего бизнеса, например: «Ласка»" />
+        <input type="text" v-model="draft.author" placeholder="Ваше имя" style="margin-top:10px" />
+        <input type="text" v-model="draft.contact" placeholder="Контакт для ответа: телефон или Telegram" style="margin-top:10px" />
       </div>
 
       <div class="form-block">
-        <label>Оформление карточки</label>
-        <div class="theme-row">
-          <button v-for="t in THEMES" :key="t.id" type="button"
-                  class="theme-swatch" :class="{ sel: theme === t.id }"
-                  :style="{ background: t.color }" :title="t.name"
-                  @click="theme = t.id"></button>
-          <span class="field-hint" style="margin-left:8px">{{ THEMES.find(t => t.id === theme).name }}</span>
+        <label>Оформление купона и карточки</label>
+        <div class="preset-row">
+          <span class="preset-label">Цвет</span>
+          <div class="theme-row">
+            <button v-for="t in THEMES" :key="t.id" type="button"
+                    class="theme-swatch" :class="{ sel: draft.theme === t.id }"
+                    :style="{ background: t.color }" :title="t.name"
+                    @click="draft.theme = t.id"></button>
+            <span class="field-hint" style="margin-left:8px">{{ THEMES.find(t => t.id === draft.theme).name }}</span>
+          </div>
+        </div>
+        <div class="preset-row">
+          <span class="preset-label">Шрифт</span>
+          <div class="pill-row">
+            <button v-for="f in FONTS" :key="f.id" type="button"
+                    class="opt-pill" :class="{ sel: draft.font === f.id }"
+                    @click="draft.font = f.id">{{ f.name }}</button>
+          </div>
+        </div>
+        <div class="preset-row">
+          <span class="preset-label">Рамка</span>
+          <div class="pill-row">
+            <button v-for="r in FRAMES" :key="r.id" type="button"
+                    class="opt-pill" :class="{ sel: draft.frame === r.id }"
+                    @click="draft.frame = r.id">{{ r.name }}</button>
+          </div>
         </div>
       </div>
 
@@ -386,6 +559,39 @@ const StepOffer = {
         <button class="btn" @click="submit" :disabled="sending">
           {{ sending ? "Собираем…" : "Собрать предложение →" }}
         </button>
+      </div>
+    </div>`,
+};
+
+/* ---------- Страница методики ---------- */
+const MethodPage = {
+  components: { BackLink },
+  template: `
+    <div class="shell">
+      <div class="topbar"><a class="brand" href="#/">Партнёр <em>за 5 минут</em></a></div>
+      <div class="nav-row"><back-link /></div>
+      <h2 class="page-title">Как мы считаем «рядом»</h2>
+      <div class="form-block method">
+        <p>Процент рядом с нишей — это <strong>измеренное соседство</strong>, а не
+          экспертная оценка. Логика простая: партнёрская связка работает через
+          пешеходный трафик, поэтому важно, чтобы бизнес-партнёр физически
+          находился рядом с вами.</p>
+        <h3>Что измеряем</h3>
+        <p>Для каждой пары ниш считаем, у какой доли бизнесов исходной ниши есть
+          бизнес-партнёр в радиусе <strong>300 метров</strong> — примерно 2–3 минуты
+          пешком. Например: «у 80% салонов красоты в 300 м есть кофейня».</p>
+        <h3>Откуда данные</h3>
+        <p>Точки бизнесов берём из <strong>OpenStreetMap</strong> — открытой
+          карты мира, которую наполняют сами предприниматели и сообщество.
+          Замер ведём по двум городам (Москва и Екатеринбург) и усредняем:
+          так выборка отражает и мегаполис, и типичный региональный центр.
+          Данные обновляются раз в сутки.</p>
+        <h3>На что влияет</h3>
+        <p>Процент сортирует список партнёров: сверху — ниши, которые чаще всего
+          реально стоят рядом. Он не гарантирует, что конкретный бизнес сработает —
+          но отсекает связки, красивые на бумаге и пустые на местности.</p>
+        <p class="muted-line">Если данных по связке нет — показываем экспертную
+          оценку из нашего каталога и подписываем её отдельно.</p>
       </div>
     </div>`,
 };
@@ -412,6 +618,32 @@ const ProposalPage = {
     // Роут /p/:id переиспользует компонент — при смене id перезагружаем.
     watch(() => props.id, load);
     const link = computed(() => location.origin + "/#" + "/p/" + props.id);
+    /* Кнопки «отправить приглашение» по найденным контактам партнёра:
+       письмо/звонок/чат уходят с устройства самого отправителя. */
+    const contactLinks = computed(() => {
+      const c = card.value && card.value.to_business_contacts;
+      if (!c) return [];
+      const body = encodeURIComponent(
+        card.value.pitch_text + "\n\n" + link.value
+      );
+      const subject = encodeURIComponent(
+        `Партнёрство: ${card.value.from_niche} ↔ ${card.value.to_niche}`
+      );
+      const tg = (c.telegram || "")
+        .replace(/^@/, "").replace(/^https?:\/\/(t\.me|telegram\.me)\//, "").trim();
+      const ig = (c.instagram || "")
+        .replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").trim();
+      const site = c.website
+        ? (/^https?:\/\//.test(c.website) ? c.website : "https://" + c.website)
+        : null;
+      const links = [];
+      if (c.email) links.push({ label: `Почта · ${c.email}`, href: `mailto:${c.email}?subject=${subject}&body=${body}` });
+      if (tg) links.push({ label: `Telegram · ${tg}`, href: `https://t.me/${tg}` });
+      if (c.phone) links.push({ label: `Позвонить · ${c.phone}`, href: "tel:" + c.phone.replace(/[^\d+]/g, "") });
+      if (site) links.push({ label: "Сайт партнёра", href: site });
+      if (ig) links.push({ label: `Instagram · ${ig}`, href: `https://instagram.com/${ig}` });
+      return links;
+    });
     const copy = async () => {
       try {
         await navigator.clipboard.writeText(card.value.pitch_text + "\n\n" + link.value);
@@ -431,7 +663,7 @@ const ProposalPage = {
       setTimeout(() => (toast.value = ""), 2600);
     };
     const printPage = () => window.print();
-    return { card, logoBroken, error, toast, copy, link, respond, printPage };
+    return { card, logoBroken, error, toast, copy, link, respond, printPage, contactLinks };
   },
   template: `
     <div class="shell">
@@ -480,6 +712,11 @@ const ProposalPage = {
               <button class="btn ghost" @click="printPage">Печать</button>
             </div>
           </div>
+          <div class="send-contacts" v-if="contactLinks.length">
+            <span class="send-hint">Открытые контакты партнёра — отправьте сразу:</span>
+            <a v-for="c in contactLinks" :key="c.href" class="contact-chip"
+               :href="c.href" target="_blank" rel="noopener">{{ c.label }}</a>
+          </div>
         </div>
         <div class="viral-cta">
           <h2>Хотите такое же предложение для своего бизнеса?</h2>
@@ -499,6 +736,7 @@ const router = createRouter({
     { path: "/mech/:from/:to", component: StepMechanics, props: true },
     { path: "/offer/:from/:to/:mech", component: StepOffer, props: true },
     { path: "/p/:id", component: ProposalPage, props: true },
+    { path: "/method", component: MethodPage },
   ],
 });
 

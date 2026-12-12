@@ -14,7 +14,7 @@ from app.infrastructure.persistence.repositories import (
 )
 from app.infrastructure.storage.client import ObjectStorage
 from app.schemas.proposals import ProposalCreate, ProposalOut
-from app.services.rendering.coupon import CouponRenderer
+from app.services.rendering.coupon import CouponRenderer, CouponSpec
 from app.services.rendering.pitch import PitchContext, PitchRenderer
 
 
@@ -85,10 +85,18 @@ class ProposalService:
                 to_business_address=body.to_business_address,
                 author_name=body.author_name,
                 from_business_name=body.from_business_name,
+                from_business_address=body.from_business_address,
                 contact_text=body.contact_text,
                 offer_text=body.offer_text,
                 pitch_text=pitch_text,
                 theme=body.theme,
+                font=body.font,
+                frame=body.frame,
+                to_business_contacts=(
+                    body.to_business_contacts.model_dump(exclude_none=True)
+                    if body.to_business_contacts
+                    else None
+                ),
             )
         )
         return self._to_out(proposal, from_niche, to_niche, mechanic)
@@ -214,16 +222,23 @@ class ProposalService:
         """
         proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
         from_label = proposal.from_business_name or from_niche.name
-        to_label = proposal.to_business_name or to_niche.name
         offer = proposal.offer_text.strip() or mechanic.default_offer
 
+        # The coupon is the client-facing artifact: issuer identity, the
+        # deal and where to redeem it. The QR is the viral hook only — it
+        # points at the landing page for business owners among clients.
         return self._coupon_renderer.render(
-            offer_text=offer,
-            from_label=from_label,
-            to_label=to_label,
-            contact_text=proposal.contact_text,
-            share_url=self._share_url(proposal, base_url),
-            theme=proposal.theme,
+            CouponSpec(
+                offer_text=offer,
+                from_label=from_label,
+                from_address=proposal.from_business_address,
+                to_business_name=proposal.to_business_name,
+                contact_text=proposal.contact_text,
+                site_url=base_url.rstrip("/") + "/",
+                theme=proposal.theme,
+                font=proposal.font,
+                frame=proposal.frame,
+            )
         )
 
     def _normalize_logo(self, data: bytes) -> bytes:
@@ -361,10 +376,14 @@ class ProposalService:
             to_business_address=proposal.to_business_address,
             author_name=proposal.author_name,
             from_business_name=proposal.from_business_name,
+            from_business_address=proposal.from_business_address,
             contact_text=proposal.contact_text,
             offer_text=proposal.offer_text,
             pitch_text=proposal.pitch_text,
             theme=proposal.theme,
+            font=proposal.font,
+            frame=proposal.frame,
+            to_business_contacts=proposal.to_business_contacts,
             status=proposal.status,
             has_logo=proposal.logo_key is not None,
             views=proposal.views,

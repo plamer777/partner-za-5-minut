@@ -5,9 +5,38 @@ from pathlib import Path
 
 import weasyprint
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from pydantic import BaseModel, ConfigDict
 
 from app.core.settings import Settings
 from app.services.rendering.qr import QrRenderer
+
+
+class CouponSpec(BaseModel):
+    """Everything one coupon render needs.
+
+    Attributes:
+        offer_text: The deal (discount, gift, ...).
+        from_label: Issuer identity — business name or niche.
+        from_address: Where the client redeems the coupon.
+        to_business_name: Partner handing the coupon out, if concrete.
+        contact_text: Optional contact line.
+        site_url: Public product link encoded into the QR (viral hook).
+        theme: Card theme id (choco/graphite/ivory/forest).
+        font: Typeface preset (sans/serif).
+        frame: Border preset (classic/ticket/minimal).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    offer_text: str
+    from_label: str
+    from_address: str | None
+    to_business_name: str | None
+    contact_text: str | None
+    site_url: str
+    theme: str = "choco"
+    font: str = "sans"
+    frame: str = "classic"
 
 
 class CouponRenderer:
@@ -38,40 +67,21 @@ class CouponRenderer:
         """
         return self._qr_renderer.render(url)
 
-    def render(
-        self,
-        *,
-        offer_text: str,
-        from_label: str,
-        to_label: str,
-        contact_text: str | None,
-        share_url: str,
-        theme: str = "choco",
-    ) -> bytes:
+    def render(self, spec: CouponSpec) -> bytes:
         """Compose the coupon PDF.
 
         Args:
-            offer_text: The deal (discount, gift, ...).
-            from_label: Who gives it (business name or niche).
-            to_label: Partner business addressed on the proposal.
-            contact_text: Optional contact line.
-            share_url: Public proposal link encoded into the QR.
-            theme: Card theme id (choco/graphite/ivory/forest).
+            spec: Coupon content and style presets.
 
         Returns:
             PDF bytes.
         """
         qr_data_uri = (
             "data:image/png;base64,"
-            + base64.b64encode(self._qr_renderer.render(share_url)).decode()
+            + base64.b64encode(self._qr_renderer.render(spec.site_url)).decode()
         )
         html = self._env.get_template("coupon.html").render(
-            offer_text=offer_text,
-            from_label=from_label,
-            to_label=to_label,
-            contact_text=contact_text,
-            share_url=share_url,
-            theme=theme,
+            **spec.model_dump(),
             qr_data_uri=qr_data_uri,
             font_dir=self._font_dir.as_uri(),
         )

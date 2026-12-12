@@ -45,13 +45,17 @@ class PitchRenderer:
         """
         offer = context.offer_text.strip() or context.mechanic.default_offer
         addressee = context.to_business_name or context.to_niche.name
-        # The business name replaces the niche label: the user enters the
-        # full form («салон «Ателье»»), quoting twice would duplicate it.
-        from_label = (
-            context.from_business_name.strip()
-            if context.from_business_name
-            else context.from_niche.name.lower()
-        )
+        niche_name = context.from_niche.name.lower()
+        raw_name = (context.from_business_name or "").strip()
+        # A bare brand name reads ambiguously in the sentence — anchor it
+        # with the niche: "салон красоты «Ласка»". Full forms entered by
+        # the user («салон «Ласка»») pass through so quoting never doubles.
+        if not raw_name or raw_name.lower() == niche_name:
+            from_label = niche_name
+        elif "«" in raw_name or '"' in raw_name or niche_name in raw_name.lower():
+            from_label = raw_name
+        else:
+            from_label = f"{niche_name} «{raw_name}»"
 
         contact_line = f"Написать мне: {context.contact_text}" if context.contact_text else ""
         text = (template or DEFAULT_PITCH_TEMPLATE).format(
@@ -61,7 +65,9 @@ class PitchRenderer:
             author=context.author_name or "владелец бизнеса",
             offer=offer,
             contact=contact_line,
-            from_business=context.from_business_name or "",
+            # The name already sits inside from_label — templates that append
+            # {from_business} after {from_niche} must not repeat it.
+            from_business="",
         ).strip()
 
         # Templates without a {contact} slot still get the line appended.

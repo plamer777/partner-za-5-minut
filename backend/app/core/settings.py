@@ -14,6 +14,16 @@ APP_DIR = Path(__file__).resolve().parents[1]
 
 # Partner niche slug -> OSM tags used by the nearby search.
 # External-integration lookup only; domain content lives in catalog.json.
+# OSM tag aliases carrying each public contact channel, priority order —
+# used to surface real partner contacts on found businesses.
+OSM_CONTACT_TAGS: dict[str, tuple[str, ...]] = {
+    "phone": ("phone", "contact:phone"),
+    "website": ("website", "contact:website"),
+    "email": ("email", "contact:email"),
+    "telegram": ("contact:telegram",),
+    "instagram": ("contact:instagram",),
+}
+
 NICHE_OSM_TAGS: dict[str, list[tuple[str, str]]] = {
     "coffee": [("amenity", "cafe")],
     "cafe": [("amenity", "restaurant"), ("amenity", "cafe")],
@@ -90,6 +100,8 @@ class Settings(BaseSettings):
     GEO_CACHE_TTL_DAYS: int = 30
     NEARBY_RADIUS_M: int = 700
     NEARBY_LIMIT: int = 10
+    # Address autocomplete candidates per keystroke batch.
+    OSM_SUGGEST_LIMIT: int = 6
     # Nominatim reverse-lookup endpoint for POI addresses.
     OSM_NOMINATIM_LOOKUP_URL: str = "https://nominatim.openstreetmap.org/lookup"
 

@@ -62,11 +62,17 @@ def fake_geo(test_container: Container) -> FakeGeoClient:
     assert isinstance(geo, FakeGeoClient)
     # The call log is shared for the session — reset it per test.
     geo.geocode_calls.clear()
+    geo.suggest_calls.clear()
     geo.places_calls.clear()
+    geo.lookup_calls.clear()
     geo.geocode_result = None
     geo.geocode_error = None
+    geo.suggest_result = []
+    geo.suggest_error = None
     geo.places_result = []
     geo.places_error = None
+    geo.lookup_result = {}
+    geo.lookup_error = None
     return geo
 
 

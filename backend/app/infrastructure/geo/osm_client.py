@@ -63,6 +63,44 @@ class OsmClient(GeoSearchClient):
             "display": hit["display_name"],
         }
 
+    async def suggest(self, query: str, limit: int) -> list[dict]:
+        """Autocomplete address candidates via Nominatim search.
+
+        Args:
+            query: Partial address the user is typing.
+            limit: Max candidates.
+
+        Returns:
+            [{lat, lon, display}] ordered by Nominatim relevance.
+
+        Raises:
+            ExternalServiceError: Geocoder unreachable or erroring.
+        """
+        params = {
+            "q": query,
+            "format": "json",
+            "limit": limit,
+            "countrycodes": "ru",
+            "accept-language": "ru",
+        }
+        try:
+            resp = await self._http.get(
+                self._config.OSM_NOMINATIM_URL, params=params
+            )
+            resp.raise_for_status()
+            results = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ExternalServiceError("Nominatim", exc) from exc
+
+        return [
+            {
+                "lat": float(hit["lat"]),
+                "lon": float(hit["lon"]),
+                "display": hit["display_name"],
+            }
+            for hit in results
+        ]
+
     async def find_places(
         self,
         lat: float,

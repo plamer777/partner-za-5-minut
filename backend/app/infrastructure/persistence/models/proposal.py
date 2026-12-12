@@ -1,6 +1,8 @@
 from datetime import datetime
 from uuid import uuid4
 
+from sqlalchemy import Column
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 from app.domain.proposal_status import ProposalStatus
@@ -20,10 +22,16 @@ class Proposal(SQLModel, table=True):
     to_business_address: str | None = None
     author_name: str | None = None
     from_business_name: str | None = None
+    from_business_address: str | None = None
     contact_text: str | None = None
     offer_text: str = ""
     pitch_text: str = ""
     theme: str = "choco"
+    font: str = "sans"
+    frame: str = "classic"
+    to_business_contacts: dict | None = Field(
+        default=None, sa_column=Column(JSONB, nullable=True)
+    )
     logo_key: str | None = None
     status: str = ProposalStatus.PENDING
     responded_at: datetime | None = None

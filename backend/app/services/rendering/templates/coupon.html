@@ -12,9 +12,20 @@
     font-weight: bold;
     src: url("{{ font_dir }}/DejaVuSans-Bold.ttf");
   }
+  @font-face {
+    font-family: "DejaVu Serif";
+    src: url("{{ font_dir }}/DejaVuSerif.ttf");
+  }
+  @font-face {
+    font-family: "DejaVu Serif";
+    font-weight: bold;
+    src: url("{{ font_dir }}/DejaVuSerif-Bold.ttf");
+  }
   @page { size: A5 landscape; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: "DejaVu", sans-serif; }
+
+  .f-sans  { font-family: "DejaVu", sans-serif; }
+  .f-serif { font-family: "DejaVu Serif", serif; }
 
   /* Print-friendly palettes: light card, theme accent for identity. */
   .coupon { --accent: #8c5a28; --accent-ink: #6b441f; --accent-soft: #f3e7d7; }
@@ -32,6 +43,17 @@
     border: 1.4mm solid var(--accent); border-radius: 6mm;
     background: #fffdf9;
   }
+  /* Frame preset: coupon ticket — dashed edge + punch notches. */
+  .fr-ticket .frame { border-style: dashed; }
+  .fr-ticket .notch {
+    position: absolute; top: 63mm; width: 11mm; height: 11mm;
+    border-radius: 50%; background: #ffffff;
+    border: 1mm solid var(--accent);
+  }
+  .fr-ticket .notch-l { left: -6.5mm; }
+  .fr-ticket .notch-r { right: -6.5mm; }
+  /* Frame preset: minimal — no border, only the soft card. */
+  .fr-minimal .frame { border: none; }
   .head {
     position: absolute; top: 0; left: 0; right: 0; height: 26mm;
     background: var(--accent-soft);
@@ -65,20 +87,23 @@
 </style>
 </head>
 <body>
-  <div class="coupon t-{{ theme }}">
+  <div class="coupon t-{{ theme }} f-{{ font }} fr-{{ frame }}">
     <div class="frame">
+      {% if frame == "ticket" %}
+      <div class="notch notch-l"></div><div class="notch notch-r"></div>
+      {% endif %}
       <div class="head">
-        <div class="title">Купон партнёра</div>
-        <div class="pair">{{ from_label }} &times; {{ to_label }}</div>
+        <div class="title">{{ from_label }}</div>
+        <div class="pair">{% if to_business_name %}Подарок для клиентов «{{ to_business_name }}»{% else %}Комплимент для вас{% endif %}</div>
       </div>
       <div class="offer">{{ offer_text }}</div>
       <div class="qrbox">
         <div class="qr-frame"><img src="{{ qr_data_uri }}" alt="QR"></div>
-        <div class="qr-caption">Наведите камеру —<br>откроется предложение</div>
-        <div class="qr-url">{{ share_url }}</div>
+        <div class="qr-caption">Свой бизнес? Такой же<br>купон — за 5 минут</div>
+        <div class="qr-url">{{ site_url }}</div>
       </div>
       <div class="footer">
-        Предъявите этот купон при оплате.{% if contact_text %} Вопросы: {{ contact_text }}{% endif %}
+        Предъявите купон при оплате{% if from_address %} — {{ from_label }}, {{ from_address }}{% endif %}.{% if contact_text %} Вопросы: {{ contact_text }}{% endif %}
       </div>
     </div>
   </div>

@@ -4,6 +4,20 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 ProposalTheme = Literal["choco", "graphite", "ivory", "forest"]
+ProposalFont = Literal["sans", "serif"]
+ProposalFrame = Literal["classic", "ticket", "minimal"]
+
+
+class PartnerContacts(BaseModel):
+    """Public contact channels found on the partner business."""
+
+    model_config = ConfigDict(frozen=True)
+
+    phone: str | None = Field(default=None, max_length=40)
+    website: str | None = Field(default=None, max_length=300)
+    email: str | None = Field(default=None, max_length=120)
+    telegram: str | None = Field(default=None, max_length=80)
+    instagram: str | None = Field(default=None, max_length=80)
 
 
 class ProposalCreate(BaseModel):
@@ -16,9 +30,13 @@ class ProposalCreate(BaseModel):
     to_business_address: str | None = Field(default=None, max_length=300)
     author_name: str | None = Field(default=None, max_length=80)
     from_business_name: str | None = Field(default=None, max_length=120)
+    from_business_address: str | None = Field(default=None, max_length=300)
     contact_text: str | None = Field(default=None, max_length=120)
     offer_text: str = Field(default="", max_length=200)
     theme: ProposalTheme = "choco"
+    font: ProposalFont = "sans"
+    frame: ProposalFrame = "classic"
+    to_business_contacts: PartnerContacts | None = None
 
 
 class ProposalRespond(BaseModel):
@@ -41,10 +59,14 @@ class ProposalOut(BaseModel):
     to_business_address: str | None
     author_name: str | None
     from_business_name: str | None
+    from_business_address: str | None
     contact_text: str | None
     offer_text: str
     pitch_text: str
     theme: str
+    font: str
+    frame: str
+    to_business_contacts: dict | None
     status: str
     has_logo: bool
     views: int

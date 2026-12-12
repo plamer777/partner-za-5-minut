@@ -59,6 +59,41 @@ async def test_create_returns_card_with_share_path_and_pitch(
     assert card["views"] == 0
 
 
+async def test_create_stores_coupon_presets_and_partner_contacts(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """Chosen font/frame and OSM contacts persist on the proposal card."""
+    response = await http_client.post(
+        "/api/v1/proposals",
+        json=proposal_body(
+            font="serif",
+            frame="ticket",
+            to_business_contacts={
+                "phone": "+7 495 111-22-33",
+                "website": "https://beans.example",
+                "email": "hi@beans.example",
+            },
+        ),
+    )
+
+    assert response.status_code == 201
+    card = response.json()
+    assert card["font"] == "serif"
+    assert card["frame"] == "ticket"
+    assert card["to_business_contacts"]["phone"] == "+7 495 111-22-33"
+
+
+async def test_create_defaults_coupon_presets(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """Without presets the coupon renders in the default style."""
+    response = await http_client.post("/api/v1/proposals", json=proposal_body())
+    card = response.json()
+    assert card["font"] == "sans"
+    assert card["frame"] == "classic"
+    assert card["to_business_contacts"] is None
+
+
 async def test_get_registers_view_once_per_fetch(
     http_client: httpx.AsyncClient,
 ) -> None:
@@ -98,10 +133,26 @@ async def test_create_personalizes_pitch_with_business_and_contact(
 
     assert response.status_code == 201
     card = response.json()
-    assert "Ласка" in card["pitch_text"]
+    # Bare brand name is anchored by the niche: «салон красоты «Ласка»».
+    assert "салон красоты «Ласка»" in card["pitch_text"]
     assert "tg @laska" in card["pitch_text"]
     assert card["status"] == "pending"
     assert card["has_logo"] is False
+
+
+async def test_create_pitch_keeps_full_form_business_name(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """A name already carrying its niche («студия «Пилот»») is not re-wrapped."""
+    response = await http_client.post(
+        "/api/v1/proposals",
+        json=proposal_body(from_business_name="студия «Пилот»"),
+    )
+
+    assert response.status_code == 201
+    pitch = response.json()["pitch_text"]
+    assert "студия «Пилот»" in pitch
+    assert "«студия" not in pitch
 
 
 async def test_respond_accept_sets_status_and_second_answer_conflicts(

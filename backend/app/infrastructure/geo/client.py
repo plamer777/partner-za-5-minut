@@ -21,6 +21,21 @@ class GeoSearchClient(ABC):
         """
 
     @abstractmethod
+    async def suggest(self, query: str, limit: int) -> list[dict]:
+        """Autocomplete address candidates for a free-form query.
+
+        Args:
+            query: Partial address the user is typing.
+            limit: Max candidates.
+
+        Returns:
+            List of dicts (lat, lon, display), best match first.
+
+        Raises:
+            ExternalServiceError: Geocoder unreachable or erroring.
+        """
+
+    @abstractmethod
     async def find_places(
         self,
         lat: float,
