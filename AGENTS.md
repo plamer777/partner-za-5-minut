@@ -61,6 +61,8 @@ uv run quality-gate all                # полный прогон перед з
   провайдеров, раньше таблица geo_cache
 - `backend/app/core/settings.py` — единый модуль настроек и констант
 - `backend/app/core/container.py` — `Container`, композиционный корень
+- `backend/app/core/link_resolver.py` — `LinkResolver`, публичные
+  QR/share-ссылки (дочерний объект сервиса, не сервис)
 - `backend/app/domain` — доменные enum (`proposal_status.py`)
 - `backend/app/schemas` — Pydantic DTO запросов/ответов
 - `backend/migrations` — Alembic (async, asyncpg); `backend/main.py` —
@@ -155,7 +157,7 @@ uv run quality-gate all                # полный прогон перед з
   общие формулировки протекают чужие продукты в пару (стоматология ≠
   десерты). Пресет — пара {offer, coupon}: один выбор заполняет оба поля.
 - QR и share-ссылки обязаны открываться с телефона: loopback-база
-  подменяется LAN-адресом (`ShareLinks`), `localhost` в payload —
+  подменяется LAN-адресом (`LinkResolver`), `localhost` в payload —
   сканер отдаёт как текст и телефон её не откроет.
 - Схема БД управляется только Alembic — `create_all()` при старте не
   вызывать.

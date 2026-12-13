@@ -29,7 +29,6 @@ from app.services.rendering.coupon import CouponSpec
 from app.services.rendering.invitation import InvitationSpec
 from app.services.rendering.pitch import PitchContext
 from app.services.rendering.renderers import ProposalRenderers
-from app.services.share_links import ShareLinks
 
 
 class ProposalService:
@@ -43,7 +42,6 @@ class ProposalService:
         proposal_repo: ProposalRepository,
         renderers: ProposalRenderers,
         storage: ObjectStorage,
-        share_links: ShareLinks,
     ) -> None:
         """Wire repositories, renderers and the asset storage.
 
@@ -53,14 +51,12 @@ class ProposalService:
             proposal_repo: Proposal repository.
             renderers: Pitch/PDF renderers bundle.
             storage: Object storage for logos.
-            share_links: Public link builder for QR/share URLs.
         """
         self._config = config
         self._catalog_repo = catalog_repo
         self._proposal_repo = proposal_repo
         self._renderers = renderers
         self._storage = storage
-        self._share_links = share_links
 
     async def create(self, body: ProposalCreate) -> ProposalOut:
         """Create a proposal and return its public card.
@@ -301,7 +297,7 @@ class ProposalService:
         """
         proposal = await self._require(proposal_id)
         return self._renderers.coupon.render_qr(
-            self._share_links.url(proposal.id, request_base)
+            self._renderers.links.url(proposal.id, request_base)
         )
 
     async def coupon_pdf(self, proposal_id: str) -> bytes:
@@ -378,7 +374,7 @@ class ProposalService:
                 pitch_text=proposal.pitch_text,
                 to_label=to_label,
                 author_line=author_line,
-                share_url=self._share_links.url(proposal.id, request_base),
+                share_url=self._renderers.links.url(proposal.id, request_base),
                 theme=proposal.theme,
                 font=proposal.font,
                 logo_data_uri=await self._logo_data_uri(proposal),

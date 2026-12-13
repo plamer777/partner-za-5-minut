@@ -4,7 +4,7 @@ import socket
 from urllib.parse import urlsplit, urlunsplit
 
 
-class ShareLinks:
+class LinkResolver:
     """Builds public URLs a scanned phone can actually reach."""
 
     def __init__(self, public_base_url: str | None) -> None:

@@ -4,6 +4,7 @@ import redis.asyncio as redis
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.link_resolver import LinkResolver
 from app.core.log_filters import install_secret_redaction
 from app.core.settings import Settings, settings
 from app.infrastructure.cache import GeoCacheStore, RedisGeoCache
@@ -30,7 +31,6 @@ from app.services.rendering.logo import LogoNormalizer
 from app.services.rendering.pitch import PitchRenderer
 from app.services.rendering.qr import QrRenderer
 from app.services.rendering.renderers import ProposalRenderers
-from app.services.share_links import ShareLinks
 
 
 class Container:
@@ -77,6 +77,7 @@ class Container:
             coupon=CouponRenderer(self.settings, QrRenderer()),
             invitation=InvitationRenderer(self.settings, QrRenderer()),
             logo=LogoNormalizer(),
+            links=LinkResolver(self.settings.PUBLIC_BASE_URL),
         )
 
     def _build_geo_chain(self) -> GeoSearchClient:
@@ -133,7 +134,6 @@ class Container:
             proposal_repo=ProposalRepository(session),
             renderers=self.renderers,
             storage=self.storage,
-            share_links=ShareLinks(self.settings.PUBLIC_BASE_URL),
         )
 
     def nearby_service(self, session: AsyncSession) -> NearbyService:
