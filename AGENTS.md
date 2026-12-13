@@ -61,8 +61,9 @@ uv run quality-gate all                # полный прогон перед з
   провайдеров, раньше таблица geo_cache
 - `backend/app/core/settings.py` — единый модуль настроек и констант
 - `backend/app/core/container.py` — `Container`, композиционный корень
-- `backend/app/core/link_resolver.py` — `LinkResolver`, публичные
-  QR/share-ссылки (дочерний объект сервиса, не сервис)
+- `backend/app/services/resolvers` — резолверы (публичные QR/share-ссылки);
+  дочерние объекты сервисов живут в именованных субпакетах `services/`
+  (`rendering/`, `resolvers/`), не сервисы
 - `backend/app/domain` — доменные enum (`proposal_status.py`)
 - `backend/app/schemas` — Pydantic DTO запросов/ответов
 - `backend/migrations` — Alembic (async, asyncpg); `backend/main.py` —
