@@ -953,8 +953,6 @@ const ProposalPage = {
           </div>
 
           <template v-if="isCreator">
-            <design-panel :card="card" :busy="designBusy" @design="applyDesign" />
-
             <div class="share-tools">
               <img class="qr" :src="'/api/v1/proposals/' + card.id + '/qr.png'" alt="QR на предложение" />
               <div class="share-tools-btns">
@@ -974,6 +972,9 @@ const ProposalPage = {
                  @mouseup.self="backdropDown && (preview = null); backdropDown = false">
               <div class="pdf-modal-box" @mousedown="backdropDown = false">
                 <button type="button" class="pdf-close" @click="preview = null" title="Закрыть">✕</button>
+                <aside class="pdf-side">
+                  <design-panel :card="card" :busy="designBusy" @design="applyDesign" />
+                </aside>
                 <iframe :src="pdfUrl(preview)" :key="preview + designVer"></iframe>
               </div>
             </div>
