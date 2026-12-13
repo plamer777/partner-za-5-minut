@@ -7,6 +7,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import BaseModel, ConfigDict
 
 from app.core.settings import Settings
+from app.schemas.proposals import ContactChannel
 from app.services.rendering.qr import QrRenderer
 
 
@@ -18,7 +19,7 @@ class CouponSpec(BaseModel):
         from_label: Issuer identity — business name or niche.
         from_address: Where the client redeems the coupon.
         to_business_name: Partner handing the coupon out, if concrete.
-        contacts: Pre-formatted contact lines for the footer.
+        contacts: Author's contact channels for the footer.
         theme: Card theme id (choco/graphite/ivory/forest).
         font: Typeface preset (sans/serif).
         frame: Border preset (classic/ticket/minimal).
@@ -30,7 +31,7 @@ class CouponSpec(BaseModel):
     from_label: str
     from_address: str | None
     to_business_name: str | None
-    contacts: list[str] = []
+    contacts: list[ContactChannel] = []
     theme: str = "choco"
     font: str = "sans"
     frame: str = "classic"

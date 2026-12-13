@@ -179,7 +179,7 @@
       </div>
       <div class="offer">{{ offer_text }}</div>
       <div class="footer">
-        Предъявите купон при оплате{% if from_address %} — {{ from_label }}, {{ from_address }}{% endif %}.{% if contacts %} Вопросы: {{ contacts | join("; ") }}{% endif %}
+        Предъявите купон при оплате{% if from_address %} — {{ from_label }}, {{ from_address }}{% endif %}.{% if contacts %} Вопросы: {{ contacts | map(attribute="display") | join("; ") }}{% endif %}
       </div>
     </div>
   </div>

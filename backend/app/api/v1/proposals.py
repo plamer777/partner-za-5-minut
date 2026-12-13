@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends, Request, UploadFile
 from fastapi.responses import Response
 
-from app.api.v1.deps import get_container, get_proposal_service
-from app.core.container import Container
+from app.api.v1.deps import get_proposal_service
 from app.schemas.proposals import (
     PitchPreview,
     ProposalCreate,
@@ -13,22 +12,6 @@ from app.schemas.proposals import (
 from app.services.proposal_service import ProposalService
 
 router = APIRouter(tags=["proposals"])
-
-
-def _external_base(request: Request, container: Container) -> str:
-    """Resolve the public origin baked into QR/share links.
-
-    Deployments expose the app under PUBLIC_BASE_URL; without it the
-    request's own base URL is the best available guess.
-
-    Args:
-        request: Current HTTP request.
-        container: Application container (settings source).
-
-    Returns:
-        Absolute base URL string.
-    """
-    return container.settings.PUBLIC_BASE_URL or str(request.base_url)
 
 
 @router.post("/proposals", response_model=ProposalOut, status_code=201)
@@ -164,19 +147,18 @@ async def get_qr(
     proposal_id: str,
     request: Request,
     service: ProposalService = Depends(get_proposal_service),
-    container: Container = Depends(get_container),
 ) -> Response:
     """QR code pointing at the public share link.
 
     Args:
         proposal_id: Public identifier.
-        request: Request (for the external base URL).
+        request: Request (its base URL feeds the share link).
         service: Proposal use case.
 
     Returns:
         PNG image.
     """
-    png = await service.qr_image(proposal_id, _external_base(request, container))
+    png = await service.qr_image(proposal_id, str(request.base_url))
     return Response(content=png, media_type="image/png")
 
 
@@ -213,22 +195,19 @@ async def download_invitation(
     request: Request,
     inline: bool = False,
     service: ProposalService = Depends(get_proposal_service),
-    container: Container = Depends(get_container),
 ) -> Response:
     """Invitation letter PDF for the partner (B2B artifact).
 
     Args:
         proposal_id: Public identifier.
-        request: Request (for the external base URL in the QR).
+        request: Request (its base URL feeds the QR link).
         inline: Serve inline for in-page preview instead of attachment.
         service: Proposal use case.
 
     Returns:
         PDF document.
     """
-    pdf = await service.invitation_pdf(
-        proposal_id, _external_base(request, container)
-    )
+    pdf = await service.invitation_pdf(proposal_id, str(request.base_url))
     disposition = "inline" if inline else "attachment"
     return Response(
         content=pdf,

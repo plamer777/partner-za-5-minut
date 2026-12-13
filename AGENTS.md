@@ -63,7 +63,9 @@ uv run quality-gate all                # полный прогон перед з
 - `backend/app/core/container.py` — `Container`, композиционный корень
 - `backend/app/domain` — доменные enum (`proposal_status.py`)
 - `backend/app/schemas` — Pydantic DTO запросов/ответов
-- `backend/migrations` — Alembic (async, asyncpg); `backend/main.py` — вход
+- `backend/migrations` — Alembic (async, asyncpg); `backend/main.py` —
+  вход (uvicorn.run), `backend/app/app_factory.py` — сборка FastAPI +
+  lifespan + exception handlers
 - `backend/tests` — зеркалит `backend/app/`; `fixtures/` и `helpers/` — пакеты
 
 ## Архитектурные конвенции
@@ -129,6 +131,37 @@ uv run quality-gate all                # полный прогон перед з
   `_to_places` — не существительным. `@property` — только где метод
   действительно отдаёт состояние без параметров.
 
+## Правила проекта
+
+- Никаких секретов в коде/логах; `.env` не коммитить, реальные значения не
+  печатать в отчётах; `print()` в прикладном коде не используем.
+- Не ослаблять `quality-gate.toml`, exclusions или thresholds ради зелёного
+  результата.
+- Не обновлять quality baseline без явного запроса пользователя.
+- **Каждое новое замечание пользователя — правило в этот файл в том же
+  ответе.** Не ждём напоминания: замечание про архитектуру/процесс сразу
+  дописывается в соответствующий раздел.
+- Миграции — только на изменения схемы (колонки, типы, constraint'ы).
+  Data-only правки справочных данных (каталог, шаблоны) применяются на
+  существующей БД прямыми `UPDATE`/пересидированием, без файла миграции.
+- Схема БД управляется только Alembic — `create_all()` при старте не
+  вызывать.
+- В файлах роутов — только endpoints. Локальный helper уходит в отдельный
+  модуль или в сервис; файл не превращается в свалку всего подряд.
+- Зеркальных пар `_x`/`x` для одного значения не создавать — у сущности
+  один атрибут (урок: `Container._settings` + `Container.settings`).
+- Инфра-исключения живут в `exceptions.py` своего пакета инфраструктуры
+  (geo, storage, cache, persistence). Переиспользование в соседнем слое —
+  не причина переноса в core.
+- Runtime-настройка объявляется только когда реально подключена к
+  потребителю (урок: `PUBLIC_BASE_URL` без override-правила — мёртвый
+  параметр; `_public_base` в сервисе — его потребитель).
+- Не возвращать неограниченные выборки из API и репозиториев —
+  лимиты/пагинация явно.
+- Celery-tasks синхронны снаружи: async use case запускается явным
+  wrapper'ом; loop-bound ресурсы (sessions, клиенты) создаются и
+  закрываются внутри одного запуска, не переиспользуются между event loops.
+
 ## Проверка фронтенда
 
 Инструменты дизайна глобальные: `impeccable` (детектор anti-patterns).
@@ -147,3 +180,62 @@ uv run quality-gate all                # полный прогон перед з
 Процедура — глобальный скилл `independent-review`. Вердикт:
 `BLOCKER | MAJOR | MINOR — file:line — что не так — как воспроизвести`;
 ревьюер не правит код, фиксит билдер.
+
+
+<!-- quality-gate:instructions:start -->
+## Python code quality and quality gate workflow for Codex
+
+Use the repo-scoped `$quality-gate-checks` skill when it is installed.
+
+### Universal Python code quality rules
+
+- Preserve unrelated user changes and stop to report a conflict before overwriting them.
+- Read the repository instructions, README, architecture, and relevant module documentation before editing.
+- Do not install dependencies, start services, or mutate external systems unless the task explicitly authorizes it.
+- Write new text files as UTF-8 without a byte-order mark.
+- Follow the existing project architecture and naming; place new files beside analogous ones.
+- Do not introduce a layer, pattern, or abstraction without a concrete benefit for the current project.
+- Explicitly type new and changed Python arguments, return values, class attributes, and public data structures.
+- Name variables, attributes, and helpers for the entity and data they carry, not only their type: prefer `chunk_repository`, `flaky_session_maker`, `chunk_texts` over `repo`, `data`, `obj`, `tmp`, `flaky`.
+- Document public contracts and non-trivial logic without comments or docstrings that merely restate the code.
+- Prefer f-strings for string interpolation unless project compatibility or local style requires otherwise.
+- Do not hide failures with a broad `except Exception` without re-raising, logging, or translating the error.
+- Do not perform blocking I/O or CPU-heavy work directly in an async execution path.
+- Do not add production fallback behavior solely to preserve obsolete test stubs, fakes, or mocks.
+- Do not access another class's private or protected API except through inheritance or a documented necessity.
+- Before removing a parameter, check Protocol, base-class, callback, fixture, and polymorphic-call contracts.
+- Preserve public APIs, serialization, exception behavior, resource cleanup, and framework registration unless changed intentionally.
+- Add or update tests for changed behavior; prioritize meaningful behavior and boundaries over line coverage.
+- Reuse domain-named test fixtures and helpers instead of duplicating setup, mocks, and assertions.
+- Update tests, schemas, and documentation together with observable contract changes.
+- Link to the canonical documentation instead of duplicating long instructions across Markdown files.
+- Run focused project tests first, then the broader suite required by repository policy and change risk.
+- Report any incomplete task scope explicitly, including what remains, why, and the required follow-up.
+
+### Performance rules
+
+- Before changing an algorithm, estimate realistic input sizes such as documents, rows, time ranges, files, messages, and database records.
+- Avoid repeated passes over large collections, repeated file reads, and repeated deserialization.
+- Use streaming or partial processing instead of loading a large file or dataset in full when practical.
+- Cache lookup tables and immutable data within one operation when this removes repeated I/O, queries, or computation.
+- Avoid N+1 access patterns; when a database is used, queries should select only the data they need.
+- For user-facing collections, use the project's shared pagination, explicit limits, and stable ordering.
+- Keep expensive work bounded, including traversals, retries, payloads, and in-memory accumulation.
+
+### Quality gate workflow
+
+- When constants checking is enabled, inspect effective allowed settings locations and move confirmed CFG001 constants to a suitable approved file or package; candidates discovered by init are not automatically approved.
+- For runtime settings, preserve defaults, wire the value to the actual consumer, and add ENV/template/documentation only when the parameter must be configurable. Do not make fixed protocol or financial constants configurable.
+- Treat CFG002 advisory findings as candidates to investigate, not instructions to move every literal. Check module/class/self attributes, defaults and client calls; do not expand scope to excluded tests or scripts.
+- Reviewers must verify settings placement, real consumer wiring, remaining duplicate literals, ENV requirements and import boundaries. Do not approve a merely declared but unused setting or hide findings through exclusions.
+- Run `quality-gate config validate` before relying on project policy.
+- Run `quality-gate doctor` when preparing the environment or diagnosing unavailable tools.
+- Run `quality-gate changed --fix` after Python changes to apply Ruff safe fixes to the changed scope.
+- Inspect the auto-fix diff, rerun focused tests, then run `quality-gate changed` without `--fix`.
+- Run `quality-gate all` before completing substantial work.
+- Use `quality-gate explain --json` to inspect effective paths, services, and enabled checks.
+- Treat missing executables, timeouts, runtime errors, and malformed analyzer output as blocking failures.
+- Do not weaken configuration, exclusions, suppressions, or thresholds merely to make a check pass.
+- Do not update quality baselines unless the user explicitly requests and reviews that change.
+- Report the commands run, blocking findings, and relevant report paths.
+<!-- quality-gate:instructions:end -->

@@ -50,31 +50,30 @@ class Container:
             cache: Response cache override; without it — RedisGeoCache
                 on the shared broker connection.
         """
-        self._settings = config or settings
-        self.settings = self._settings
+        self.settings = config or settings
         install_secret_redaction()
         self.engine = create_async_engine(
-            self._settings.database_url,
-            pool_pre_ping=self._settings.DB_POOL_PRE_PING,
+            self.settings.database_url,
+            pool_pre_ping=self.settings.DB_POOL_PRE_PING,
         )
         self._session_factory = async_sessionmaker(
             self.engine, class_=AsyncSession, expire_on_commit=False
         )
         self.geo_client: GeoSearchClient = geo_client or self._build_geo_chain()
-        self.storage: ObjectStorage = storage or MinioStorage(self._settings)
+        self.storage: ObjectStorage = storage or MinioStorage(self.settings)
         if cache is not None:
             self.cache: GeoCacheStore = cache
         else:
             self.cache = RedisGeoCache(
-                self._settings,
+                self.settings,
                 redis.Redis.from_url(
-                    self._settings.REDIS_URL, decode_responses=True
+                    self.settings.REDIS_URL, decode_responses=True
                 ),
             )
         self.renderers = ProposalRenderers(
             pitch=PitchRenderer(),
-            coupon=CouponRenderer(self._settings, QrRenderer()),
-            invitation=InvitationRenderer(self._settings, QrRenderer()),
+            coupon=CouponRenderer(self.settings, QrRenderer()),
+            invitation=InvitationRenderer(self.settings, QrRenderer()),
         )
 
     def _build_geo_chain(self) -> GeoSearchClient:
@@ -88,9 +87,9 @@ class Container:
             Single client or a chain, depending on what's configured.
         """
         clients: list[GeoSearchClient] = []
-        if self._settings.GEOAPIFY_API_KEY:
-            clients.append(GeoapifyClient(self._settings))
-        clients.append(OsmClient(self._settings))
+        if self.settings.GEOAPIFY_API_KEY:
+            clients.append(GeoapifyClient(self.settings))
+        clients.append(OsmClient(self.settings))
         if len(clients) == 1:
             return clients[0]
         return GeoClientChain(clients)
@@ -126,7 +125,7 @@ class Container:
             Ready proposal use case.
         """
         return ProposalService(
-            config=self._settings,
+            config=self.settings,
             catalog_repo=CatalogRepository(session),
             proposal_repo=ProposalRepository(session),
             renderers=self.renderers,
@@ -143,7 +142,7 @@ class Container:
             Ready nearby use case.
         """
         return NearbyService(
-            self._settings,
+            self.settings,
             self.geo_client,
             CatalogRepository(session),
             self.cache,
@@ -160,7 +159,7 @@ class Container:
             Ready collection service over the geo provider chain.
         """
         return ColocationService(
-            config=self._settings,
+            config=self.settings,
             catalog_repo=CatalogRepository(session),
             colocation_repo=ColocationRepository(session),
             poi_repo=PoiRepository(session),

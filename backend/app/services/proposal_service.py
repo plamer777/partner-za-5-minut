@@ -253,12 +253,14 @@ class ProposalService:
         except StorageError as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"storage request failed: {exc}") from exc
 
-    async def qr_image(self, proposal_id: str, base_url: str) -> bytes:
+    async def qr_image(self, proposal_id: str, request_base: str) -> bytes:
         """Render the share link as a PNG QR code.
 
         Args:
             proposal_id: Public proposal identifier.
-            base_url: External base URL of the app (scheme + host).
+            request_base: Base URL the caller used to reach the API —
+                PUBLIC_BASE_URL overrides it on deployments where the
+                public origin differs (phone scans the QR code).
 
         Returns:
             PNG bytes.
@@ -267,7 +269,9 @@ class ProposalService:
             HTTPException: No proposal with that id.
         """
         proposal = await self._require(proposal_id)
-        return self._renderers.coupon.render_qr(self._share_url(proposal, base_url))
+        return self._renderers.coupon.render_qr(
+            self._share_url(proposal, self._public_base(request_base))
+        )
 
     async def coupon_pdf(self, proposal_id: str) -> bytes:
         """Render the printable client coupon for a proposal.
@@ -295,19 +299,23 @@ class ProposalService:
                 from_label=from_label,
                 from_address=proposal.from_business_address,
                 to_business_name=proposal.to_business_name,
-                contacts=self._contact_lines(proposal),
+                contacts=[
+                    ContactChannel(**c)
+                    for c in proposal.contact_channels or []
+                ],
                 theme=proposal.theme,
                 font=proposal.font,
                 frame=proposal.frame,
             )
         )
 
-    async def invitation_pdf(self, proposal_id: str, base_url: str) -> bytes:
+    async def invitation_pdf(self, proposal_id: str, request_base: str) -> bytes:
         """Render the partner invitation letter PDF.
 
         Args:
             proposal_id: Public proposal identifier.
-            base_url: External base URL of the app.
+            request_base: Base URL the caller used to reach the API —
+                PUBLIC_BASE_URL overrides it on deployments.
 
         Returns:
             PDF bytes.
@@ -328,7 +336,9 @@ class ProposalService:
                 pitch_text=proposal.pitch_text,
                 to_label=to_label,
                 author_line=author_line,
-                share_url=self._share_url(proposal, base_url),
+                share_url=self._share_url(
+                    proposal, self._public_base(request_base)
+                ),
                 theme=proposal.theme,
                 font=proposal.font,
             )
@@ -494,21 +504,6 @@ class ProposalService:
         )
 
     @staticmethod
-    def _contact_lines(proposal: Proposal) -> list[str]:
-        """Render the proposal's contact channels as display lines.
-
-        Args:
-            proposal: Fetched proposal record.
-
-        Returns:
-            Display strings for PDF footers.
-        """
-        return [
-            ContactChannel(**channel).display
-            for channel in proposal.contact_channels or []
-        ]
-
-    @staticmethod
     def _manage_hash(key: str) -> str:
         """Hash the manage key for storage — raw keys never reach the DB.
 
@@ -519,6 +514,20 @@ class ProposalService:
             SHA-256 hex digest.
         """
         return hashlib.sha256(key.encode()).hexdigest()
+
+    def _public_base(self, request_base: str) -> str:
+        """Resolve the public origin baked into QR/share links.
+
+        PUBLIC_BASE_URL wins when configured; otherwise the request's own
+        base URL is the best available guess.
+
+        Args:
+            request_base: Base URL of the incoming request.
+
+        Returns:
+            Absolute base URL string.
+        """
+        return self._config.PUBLIC_BASE_URL or request_base
 
     @staticmethod
     def _share_url(proposal: Proposal, base_url: str) -> str:
