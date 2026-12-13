@@ -127,22 +127,49 @@ class CatalogRepository:
         )
         return result.first()
 
-    async def list_fit_mechanics(self, partner_fit_id: int) -> list[Mechanic]:
+    async def list_fit_mechanics(
+        self, partner_fit_id: int
+    ) -> list[tuple[Mechanic, FitMechanic]]:
         """List mechanics recommended for a niche pair.
 
         Args:
             partner_fit_id: Synergy record id.
 
         Returns:
-            Pair mechanics in seeding order.
+            (Mechanic, FitMechanic) pairs in seeding order — the join row
+            carries the pair-specific offer presets.
         """
         result = await self._session.exec(
-            select(Mechanic)
+            select(Mechanic, FitMechanic)
             .join(FitMechanic, FitMechanic.mechanic_id == Mechanic.id)
             .where(FitMechanic.partner_fit_id == partner_fit_id)
             .order_by(FitMechanic.id)
         )
         return list(result.all())
+
+    async def find_fit_presets(
+        self, from_niche_id: int, to_niche_id: int, mechanic_id: int
+    ) -> list[dict]:
+        """Offer presets of the pair's fit-mechanic slot.
+
+        Args:
+            from_niche_id: Sender niche id.
+            to_niche_id: Partner niche id.
+            mechanic_id: Mechanic id.
+
+        Returns:
+            Preset dicts or [] when the pair/slot is missing.
+        """
+        result = await self._session.exec(
+            select(FitMechanic.offer_presets)
+            .join(PartnerFit, FitMechanic.partner_fit_id == PartnerFit.id)
+            .where(
+                PartnerFit.from_niche_id == from_niche_id,
+                PartnerFit.to_niche_id == to_niche_id,
+                FitMechanic.mechanic_id == mechanic_id,
+            )
+        )
+        return result.first() or []
 
     async def find_fit_mechanic(
         self, partner_fit_id: int, mechanic_id: int

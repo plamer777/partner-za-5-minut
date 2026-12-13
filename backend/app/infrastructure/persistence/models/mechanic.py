@@ -14,14 +14,10 @@ class Mechanic(SQLModel, table=True):
     description: str
     how_it_works: str = ""
     default_offer: str = ""
-    # Offer wording variants shown as one-tap presets in the wizard —
-    # partner-facing: they may reference the mechanic itself.
-    offer_examples: list[str] = Field(
-        default_factory=list, sa_column=Column(JSONB, nullable=False)
-    )
-    # Client-facing coupon wording — plain benefit, no mechanic jargon
-    # ("в welcome-пакете" means nothing to the partner's client).
-    client_offer_examples: list[str] = Field(
+    # One-tap offer presets: each row pairs the partner-facing wording
+    # ({offer}) with the client-facing coupon text ({coupon}) — picking a
+    # preset fills both fields, the texts must never diverge.
+    offer_presets: list[dict] = Field(
         default_factory=list, sa_column=Column(JSONB, nullable=False)
     )
 
@@ -35,3 +31,9 @@ class FitMechanic(SQLModel, table=True):
     partner_fit_id: int = Field(foreign_key="partner_fits.id", index=True)
     mechanic_id: int = Field(foreign_key="mechanics.id")
     pitch_template: str = ""
+    # Offer presets authored for THIS niche pair — the mechanic-level
+    # list is generic and would leak foreign products into the pair
+    # (a dentistry must not suggest "бесплатный десерт").
+    offer_presets: list[dict] = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=False)
+    )

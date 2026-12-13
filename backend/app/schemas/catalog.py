@@ -26,6 +26,15 @@ class PartnerOut(BaseModel):
     measured_total: int | None = None
 
 
+class OfferPreset(BaseModel):
+    """Paired offer wording: partner-facing offer + client-facing coupon."""
+
+    model_config = ConfigDict(frozen=True)
+
+    offer: str
+    coupon: str
+
+
 class MechanicOut(BaseModel):
     """Partnership mechanic with explanation and default offer."""
 
@@ -36,5 +45,4 @@ class MechanicOut(BaseModel):
     description: str
     how_it_works: str
     default_offer: str
-    offer_examples: list[str] = []
-    client_offer_examples: list[str] = []
+    offer_presets: list[OfferPreset] = []

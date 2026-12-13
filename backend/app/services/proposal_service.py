@@ -293,14 +293,17 @@ class ProposalService:
         Raises:
             HTTPException: No proposal with that id.
         """
-        proposal, from_niche, _, mechanic = await self._load(proposal_id)
+        proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
         from_label = proposal.from_business_name or from_niche.name
         # The coupon speaks to the partner's client: dedicated client
-        # wording first, then the mechanic's client preset — never the
+        # wording first, then the pair slot's paired preset — never the
         # partner-facing offer with its mechanic jargon.
+        presets = await self._catalog_repo.find_fit_presets(
+            from_niche.id, to_niche.id, mechanic.id
+        ) or mechanic.offer_presets
         offer = (
             (proposal.coupon_text or "").strip()
-            or (mechanic.client_offer_examples or [""])[0]
+            or (presets[0]["coupon"] if presets else "")
             or mechanic.default_offer
         )
         offer = offer[:1].upper() + offer[1:] if offer else offer

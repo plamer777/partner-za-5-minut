@@ -91,8 +91,7 @@ class CatalogSeeder:
                 description=row["description"],
                 how_it_works=row["how_it_works"],
                 default_offer=row["default_offer"],
-                offer_examples=row.get("offer_examples", []),
-                client_offer_examples=row.get("client_offer_examples", []),
+                offer_presets=row.get("offer_presets", []),
             )
             self._session.add(mechanic)
             mechanic_by_slug[mechanic.slug] = mechanic
@@ -125,11 +124,14 @@ class CatalogSeeder:
             self._session.add(fit)
             await self._session.flush()
 
-            for mechanic_slug in row["mechanics"]:
+            for slot in row["mechanics"]:
+                mechanic_slug = slot["slug"]
+                mechanic = mechanic_by_slug[mechanic_slug]
                 self._session.add(
                     FitMechanic(
                         partner_fit_id=fit.id,
-                        mechanic_id=mechanic_by_slug[mechanic_slug].id,
+                        mechanic_id=mechanic.id,
                         pitch_template=template_by_slug[mechanic_slug],
+                        offer_presets=slot.get("presets") or mechanic.offer_presets,
                     )
                 )

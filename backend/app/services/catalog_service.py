@@ -6,7 +6,7 @@ from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
 )
-from app.schemas.catalog import MechanicOut, NicheOut, PartnerOut
+from app.schemas.catalog import MechanicOut, NicheOut, OfferPreset, PartnerOut
 
 
 class CatalogService:
@@ -104,8 +104,10 @@ class CatalogService:
                 description=m.description,
                 how_it_works=m.how_it_works,
                 default_offer=m.default_offer,
-                offer_examples=m.offer_examples,
-                client_offer_examples=m.client_offer_examples,
+                offer_presets=[
+                    OfferPreset.model_validate(row)
+                    for row in fm.offer_presets or m.offer_presets
+                ],
             )
-            for m in mechanics
+            for m, fm in mechanics
         ]

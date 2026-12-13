@@ -572,23 +572,22 @@ const StepOffer = {
       }
     };
 
-    /* Пресеты оффера — из данных выбранной механики; без записей в
-       каталоге остаётся только default_offer. */
+    /* Пресеты оффера парные: {offer, coupon} — один выбор заполняет и
+       текст партнёру, и текст клиенту на купоне, они не могут разойтись.
+       Пресеты приходят со связки (fit_mechanics), а не с механики. */
     const offerPresets = computed(() => {
       const m = wizard.mechanic;
-      if (m && m.offer_examples && m.offer_examples.length) return m.offer_examples;
-      return m && m.default_offer ? [m.default_offer] : [];
+      if (m && m.offer_presets && m.offer_presets.length) return m.offer_presets;
+      return m && m.default_offer ? [{ offer: m.default_offer, coupon: "" }] : [];
     });
-    /* Клиентские формулировки — отдельные: на купоне не должно быть
-       жаргона механики («в welcome-пакете» клиенту ни о чём не говорит). */
-    const clientPresets = computed(() => {
-      const m = wizard.mechanic;
-      return (m && m.client_offer_examples) || [];
-    });
+    const pickPreset = (p) => {
+      draft.offer = p.offer;
+      if (p.coupon) draft.couponText = p.coupon;
+    };
 
     return {
       draft, suggestions, searching, searchFailed, sugIndex, onSuggestKeys,
-      logoPreview, error, sending, offerPresets, clientPresets,
+      logoPreview, error, sending, offerPresets, pickPreset,
       pickAddress, submit, categoryLabel, onLogo, placeContacts, resetPitch,
       THEMES, FONTS, FRAMES, CONTACT_TYPES,
     };
@@ -654,23 +653,18 @@ const StepOffer = {
       <div class="form-block">
         <label>Что вы предлагаете (оффер)</label>
         <div class="pill-row" style="margin-bottom:10px" v-if="offerPresets.length">
-          <button v-for="p in offerPresets" :key="p" type="button"
-                  class="opt-pill" :class="{ sel: draft.offer === p }"
-                  @click="draft.offer = p">{{ p }}</button>
+          <button v-for="p in offerPresets" :key="p.offer" type="button"
+                  class="opt-pill" :class="{ sel: draft.offer === p.offer }"
+                  @click="pickPreset(p)">{{ p.offer }}</button>
         </div>
         <textarea v-model="draft.offer" placeholder="Или напишите свой вариант — цифры замените под себя"></textarea>
       </div>
 
       <div class="form-block">
         <label>Текст на купоне для клиента</label>
-        <div class="pill-row" style="margin-bottom:10px" v-if="clientPresets.length">
-          <button v-for="p in clientPresets" :key="p" type="button"
-                  class="opt-pill" :class="{ sel: draft.couponText === p }"
-                  @click="draft.couponText = p">{{ p }}</button>
-        </div>
         <input type="text" v-model="draft.couponText"
                placeholder="Короткая выгода для клиента: «Скидка 15%», «Welcome drink»" />
-        <div class="field-hint">Печатается на купоне — без внутренних терминов вроде «welcome-пакет».</div>
+        <div class="field-hint">Подставляется вместе с оффером выше — можно поправить вручную. Печатается на купоне, без внутренних терминов вроде «welcome-пакет».</div>
       </div>
 
       <div class="form-block">
