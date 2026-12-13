@@ -107,7 +107,7 @@ CONTACT_LABELS = {
 
 # Fallback pitch when a pair has no template of its own.
 DEFAULT_PITCH_TEMPLATE = (
-    "Добрый день! Меня зовут {author}, я представляю {from_niche}{from_business} "
+    "Добрый день! Меня зовут {author}, у меня {from_niche}{from_business} "
     "по соседству с вами. Наши клиенты — одна аудитория, поэтому предлагаю "
     "простую механику взаимных рекомендаций: {offer}. "
     "Это бесплатный канал новых клиентов для нас обоих. "

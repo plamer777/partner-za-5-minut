@@ -138,9 +138,9 @@ textarea { resize: vertical; min-height: 70px; }
 .addr-option.muted:hover { background: none; }
 
 /* ---------- Пресеты оформления ---------- */
-.preset-row { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.preset-row { display: block; margin-top: 14px; }
 .preset-row:first-of-type { margin-top: 2px; }
-.preset-label { font-size: 0.85rem; color: var(--ink-soft); min-width: 56px; flex-shrink: 0; }
+.preset-label { display: block; font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 8px; }
 .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .opt-pill {
   border: 1.5px solid var(--line); background: var(--bg-soft); color: var(--ink-soft);

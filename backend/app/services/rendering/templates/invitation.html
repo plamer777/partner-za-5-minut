@@ -146,6 +146,16 @@
     content: ""; position: absolute; left: 0; right: 0; bottom: 0;
     height: 1.4mm; background: var(--accent-ink); opacity: 0.55;
   }
+  /* Sender logo: light chip at the letterhead's left edge. */
+  .logo-mark {
+    position: absolute; left: 12mm; top: 7mm;
+    width: 15mm; height: 15mm;
+    background: #fff; border-radius: 3mm; padding: 1.5mm;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0.6mm 2mm rgba(0, 0, 0, 0.2);
+    z-index: 2;
+  }
+  .logo-mark img { max-width: 100%; max-height: 100%; }
   .kicker { font-size: 8pt; letter-spacing: 0.16em; color: var(--head-ink); opacity: 0.8; text-transform: uppercase; }
   .title { font-size: 19pt; font-weight: bold; color: var(--head-ink); margin-top: 2mm; }
   .to    { font-size: 8.6pt; color: var(--head-ink); opacity: 0.85; margin-top: 1.8mm; }
@@ -192,6 +202,7 @@
   <div class="letter t-{{ theme }} f-{{ font }}">
     <div class="frame">
       <div class="head">
+        {% if logo_data_uri %}<div class="logo-mark"><img src="{{ logo_data_uri }}" alt=""></div>{% endif %}
         <div class="kicker">Партнёрское предложение</div>
         <div class="title">{{ to_label }}</div>
         {% if author_line %}<div class="to">От: {{ author_line }}</div>{% endif %}

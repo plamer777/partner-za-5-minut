@@ -23,6 +23,7 @@ class CouponSpec(BaseModel):
         theme: Card theme id (choco/graphite/ivory/forest).
         font: Typeface preset (sans/serif).
         frame: Border preset (classic/ticket/minimal).
+        logo_data_uri: Issuer logo as a data URI, if attached.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -33,6 +34,7 @@ class CouponSpec(BaseModel):
     to_business_name: str | None
     contacts: list[ContactChannel] = []
     theme: str = "choco"
+    logo_data_uri: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property

@@ -148,6 +148,16 @@
     border-bottom: 0.5mm dashed var(--head-ink);
     padding: 7mm 14mm 0 14mm;
   }
+  /* Issuer logo: light chip inside the accent head, text shifts right. */
+  .head.with-logo { padding-left: 37mm; }
+  .logo-mark {
+    position: absolute; left: 13mm; top: 6mm;
+    width: 16mm; height: 16mm;
+    background: #fff; border-radius: 3mm; padding: 1.6mm;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0.6mm 2mm rgba(0, 0, 0, 0.22);
+  }
+  .logo-mark img { max-width: 100%; max-height: 100%; }
   .title { font-size: 21pt; font-weight: bold; color: var(--head-ink); }
   .pair  { font-size: 10pt; color: var(--head-ink); opacity: 0.85; margin-top: 1.5mm; }
   .offer {
@@ -173,7 +183,8 @@
       {% if frame == "ticket" %}
       <div class="notch notch-l"></div><div class="notch notch-r"></div>
       {% endif %}
-      <div class="head">
+      <div class="head{% if logo_data_uri %} with-logo{% endif %}">
+        {% if logo_data_uri %}<div class="logo-mark"><img src="{{ logo_data_uri }}" alt=""></div>{% endif %}
         <div class="title">{{ from_label }}</div>
         <div class="pair">{% if to_business_name %}Подарок для клиентов «{{ to_business_name }}»{% else %}Комплимент для вас{% endif %}</div>
       </div>

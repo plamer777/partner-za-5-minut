@@ -41,6 +41,19 @@ class ContactChannel(BaseModel):
         label = CONTACT_LABELS.get(self.type)
         return f"{label}: {self.value}" if label else self.value
 
+    @property
+    def labeled_display(self) -> str:
+        """Always-labeled form for the multi-line pitch contact block.
+
+        Returns:
+            'Телефон: +7…' / 'Telegram: @nick' — a label even for types
+            that render bare inside the one-line coupon footer.
+        """
+        if self.type == "phone":
+            return f"Телефон: {self.value}"
+        label = CONTACT_LABELS.get(self.type)
+        return f"{label}: {self.value}" if label else self.value
+
 
 class PartnerContacts(BaseModel):
     """Public contact channels found on the partner business."""

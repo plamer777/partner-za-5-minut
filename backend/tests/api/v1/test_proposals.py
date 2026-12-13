@@ -184,8 +184,7 @@ async def test_create_lists_all_contacts_in_pitch(
         {"type": "telegram", "value": "@anna"},
         {"type": "whatsapp", "value": "+7 900 444-55-66"},
     ]
-    assert "Написать мне:" in card["pitch_text"]
-    assert "+7 900 111-22-33" in card["pitch_text"]
+    assert "Контакты для связи:\nТелефон: +7 900 111-22-33" in card["pitch_text"]
     assert "Telegram: @anna" in card["pitch_text"]
     assert "WhatsApp: +7 900 444-55-66" in card["pitch_text"]
 

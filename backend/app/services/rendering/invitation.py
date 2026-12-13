@@ -21,6 +21,7 @@ class InvitationSpec(BaseModel):
         share_url: Proposal page link encoded into the QR.
         theme: Card theme id (choco/graphite/ivory/forest).
         font: Typeface preset (sans/serif).
+        logo_data_uri: Sender logo as a data URI, if attached.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -31,6 +32,7 @@ class InvitationSpec(BaseModel):
     share_url: str
     theme: str = "choco"
     font: str = "sans"
+    logo_data_uri: str | None = None
 
 
 class InvitationRenderer:

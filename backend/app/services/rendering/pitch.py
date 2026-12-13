@@ -59,7 +59,8 @@ class PitchRenderer:
             from_label = f"{niche_name} «{raw_name}»"
 
         contact_line = (
-            "Написать мне: " + "; ".join(c.display for c in context.contacts)
+            "Контакты для связи:\n"
+            + "\n".join(c.labeled_display for c in context.contacts)
             if context.contacts else ""
         )
         text = (template or DEFAULT_PITCH_TEMPLATE).format(

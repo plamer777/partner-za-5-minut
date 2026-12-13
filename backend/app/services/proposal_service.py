@@ -1,5 +1,6 @@
 """Use case: generate, personalize and serve partnership proposals."""
 
+import base64
 import hashlib
 import hmac
 import secrets
@@ -28,6 +29,7 @@ from app.services.rendering.coupon import CouponSpec
 from app.services.rendering.invitation import InvitationSpec
 from app.services.rendering.pitch import PitchContext
 from app.services.rendering.renderers import ProposalRenderers
+from app.services.share_links import ShareLinks
 
 
 class ProposalService:
@@ -41,6 +43,7 @@ class ProposalService:
         proposal_repo: ProposalRepository,
         renderers: ProposalRenderers,
         storage: ObjectStorage,
+        share_links: ShareLinks,
     ) -> None:
         """Wire repositories, renderers and the asset storage.
 
@@ -50,12 +53,14 @@ class ProposalService:
             proposal_repo: Proposal repository.
             renderers: Pitch/PDF renderers bundle.
             storage: Object storage for logos.
+            share_links: Public link builder for QR/share URLs.
         """
         self._config = config
         self._catalog_repo = catalog_repo
         self._proposal_repo = proposal_repo
         self._renderers = renderers
         self._storage = storage
+        self._share_links = share_links
 
     async def create(self, body: ProposalCreate) -> ProposalOut:
         """Create a proposal and return its public card.
@@ -261,6 +266,24 @@ class ProposalService:
         except StorageError as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"storage request failed: {exc}") from exc
 
+    async def _logo_data_uri(self, proposal: Proposal) -> str | None:
+        """Base64 data URI of the attached logo for PDF embedding.
+
+        Args:
+            proposal: Proposal record; logo_key may be unset.
+
+        Returns:
+            "data:image/png;base64,…" — None when no logo is attached or
+            the stored object vanished.
+        """
+        if proposal.logo_key is None:
+            return None
+        try:
+            data, _ = await self._storage.get(proposal.logo_key)
+        except StorageObjectMissing:
+            return None
+        return "data:image/png;base64," + base64.b64encode(data).decode()
+
     async def qr_image(self, proposal_id: str, request_base: str) -> bytes:
         """Render the share link as a PNG QR code.
 
@@ -278,7 +301,7 @@ class ProposalService:
         """
         proposal = await self._require(proposal_id)
         return self._renderers.coupon.render_qr(
-            self._share_url(proposal, self._public_base(request_base))
+            self._share_links.url(proposal.id, request_base)
         )
 
     async def coupon_pdf(self, proposal_id: str) -> bytes:
@@ -324,6 +347,7 @@ class ProposalService:
                 theme=proposal.theme,
                 font=proposal.font,
                 frame=proposal.frame,
+                logo_data_uri=await self._logo_data_uri(proposal),
             )
         )
 
@@ -354,11 +378,10 @@ class ProposalService:
                 pitch_text=proposal.pitch_text,
                 to_label=to_label,
                 author_line=author_line,
-                share_url=self._share_url(
-                    proposal, self._public_base(request_base)
-                ),
+                share_url=self._share_links.url(proposal.id, request_base),
                 theme=proposal.theme,
                 font=proposal.font,
+                logo_data_uri=await self._logo_data_uri(proposal),
             )
         )
 
@@ -509,33 +532,6 @@ class ProposalService:
             SHA-256 hex digest.
         """
         return hashlib.sha256(key.encode()).hexdigest()
-
-    def _public_base(self, request_base: str) -> str:
-        """Resolve the public origin baked into QR/share links.
-
-        PUBLIC_BASE_URL wins when configured; otherwise the request's own
-        base URL is the best available guess.
-
-        Args:
-            request_base: Base URL of the incoming request.
-
-        Returns:
-            Absolute base URL string.
-        """
-        return self._config.PUBLIC_BASE_URL or request_base
-
-    @staticmethod
-    def _share_url(proposal: Proposal, base_url: str) -> str:
-        """Build the absolute public link for QR and PDF.
-
-        Args:
-            proposal: Proposal record.
-            base_url: External base URL of the app.
-
-        Returns:
-            Absolute share URL.
-        """
-        return f"{base_url.rstrip('/')}/#/p/{proposal.id}"
 
     @staticmethod
     def _to_out(
