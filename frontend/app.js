@@ -828,6 +828,10 @@ const ProposalPage = {
     const isCreator = computed(() => !!creatorKey());
     const preview = ref(null); // 'coupon' | 'invitation' | null
     const togglePreview = (kind) => { preview.value = preview.value === kind ? null : kind; };
+    /* Закрытие по фону — только если и mousedown, и mouseup пришлись на сам
+       оверлей: при resize курсор уезжает за рамку бокса, и mouseup на фоне
+       не должен захлопывать окно. */
+    const backdropDown = ref(false);
     /* Кнопки «отправить приглашение» по найденным контактам партнёра:
        письмо/звонок/чат уходят с устройства самого отправителя. */
     const contactLinks = computed(() => {
@@ -902,7 +906,7 @@ const ProposalPage = {
       `?inline=1&v=${designVer.value}`;
     return { card, logoBroken, error, toast, copy, link, respond, contactLinks,
              contactLabel,
-             isCreator, preview, togglePreview, applyDesign, designBusy,
+             isCreator, preview, togglePreview, backdropDown, applyDesign, designBusy,
              designVer, pdfUrl };
   },
   template: `
@@ -965,8 +969,10 @@ const ProposalPage = {
                 </div>
               </div>
             </div>
-            <div class="pdf-modal" v-if="preview" @click.self="preview = null">
-              <div class="pdf-modal-box">
+            <div class="pdf-modal" v-if="preview"
+                 @mousedown.self="backdropDown = true"
+                 @mouseup.self="backdropDown && (preview = null); backdropDown = false">
+              <div class="pdf-modal-box" @mousedown="backdropDown = false">
                 <button type="button" class="pdf-close" @click="preview = null" title="Закрыть">✕</button>
                 <iframe :src="pdfUrl(preview)" :key="preview + designVer"></iframe>
               </div>
