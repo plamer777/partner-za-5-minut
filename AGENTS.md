@@ -63,9 +63,23 @@ uv run quality-gate all                # полный прогон перед з
 - `backend/app/core/container.py` — `Container`, композиционный корень
 - `backend/app/services/resolvers` — резолверы (публичные QR/share-ссылки);
   дочерние объекты сервисов живут в именованных субпакетах `services/`
-  (`rendering/`, `resolvers/`), не сервисы
+  (`rendering/`, `resolvers/`, `notifying/`), не сервисы. Сервис не
+  зависит от сервиса — разделяемая логика выносится в такой объект
+  (resolver/notifier/renderer), а не в peer-сервис
 - `backend/app/domain` — доменные enum (`proposal_status.py`)
 - `backend/app/schemas` — Pydantic DTO запросов/ответов
+- `backend/app/infrastructure/telegram` — `TelegramSender`: тонкий httpx
+  Bot API клиент (sendMessage); без токена — no-op, чтобы API работал
+  без бота
+- `backend/app/bots/telegram` — Telegram-бот уведомлений создателя
+  (отдельный контейнер, `python -m app.bots.telegram.main`): `core/`
+  (container/factory/context/menu/transport), `actions/commands` +
+  `actions/callbacks/router`, тонкие `handlers/`, `keyboards/`,
+  `parsing/`, `rendering/`, `guards/` (error boundary + логирование),
+  `schemas/replies.BotReply`. Уведомления event-driven: их шлёт сам
+  backend через `ProposalNotifier` в момент просмотра/ответа — бот
+  обслуживает только входящие команды (подписка/список/отписка).
+  План: `docs/TELEGRAM_BOT.md`
 - `backend/migrations` — Alembic (async, asyncpg); `backend/main.py` —
   вход (uvicorn.run), `backend/app/app_factory.py` — сборка FastAPI +
   lifespan + exception handlers

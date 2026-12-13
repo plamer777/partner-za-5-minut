@@ -6,10 +6,12 @@ from app.infrastructure.persistence.repositories.colocation import (
 )
 from app.infrastructure.persistence.repositories.poi import PoiRepository
 from app.infrastructure.persistence.repositories.proposal import ProposalRepository
+from app.infrastructure.persistence.repositories.tracking import TrackingRepository
 
 __all__ = [
     "CatalogRepository",
     "ColocationRepository",
     "PoiRepository",
     "ProposalRepository",
+    "TrackingRepository",
 ]

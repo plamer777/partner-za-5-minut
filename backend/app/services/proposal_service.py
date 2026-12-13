@@ -10,9 +10,8 @@ from fastapi import HTTPException, status
 from app.core.settings import Settings
 from app.domain.proposal_status import ProposalStatus
 from app.infrastructure.persistence.models import Mechanic, Niche, Proposal
-from app.infrastructure.persistence.repositories import (
-    CatalogRepository,
-    ProposalRepository,
+from app.infrastructure.persistence.repositories.proposal_repos import (
+    ProposalRepos,
 )
 from app.infrastructure.storage.client import ObjectStorage
 from app.infrastructure.storage.exceptions import (
@@ -25,6 +24,8 @@ from app.schemas.proposals import (
     ProposalDesign,
     ProposalOut,
 )
+from app.services.notifying.proposal_notifier import ProposalNotifier
+from app.services.proposal_refs import ProposalRefs
 from app.services.rendering.coupon import CouponSpec
 from app.services.rendering.invitation import InvitationSpec
 from app.services.rendering.pitch import PitchContext
@@ -38,25 +39,26 @@ class ProposalService:
         self,
         *,
         config: Settings,
-        catalog_repo: CatalogRepository,
-        proposal_repo: ProposalRepository,
+        repos: ProposalRepos,
         renderers: ProposalRenderers,
         storage: ObjectStorage,
+        notifier: ProposalNotifier,
     ) -> None:
         """Wire repositories, renderers and the asset storage.
 
         Args:
             config: App settings (logo limits).
-            catalog_repo: Catalog repository.
-            proposal_repo: Proposal repository.
+            repos: Catalog/proposal repositories bundle.
             renderers: Pitch/PDF renderers bundle.
             storage: Object storage for logos.
+            notifier: Subscriber notification collaborator.
         """
         self._config = config
-        self._catalog_repo = catalog_repo
-        self._proposal_repo = proposal_repo
+        self._catalog_repo = repos.catalog
+        self._proposal_repo = repos.proposal
         self._renderers = renderers
         self._storage = storage
+        self._notifier = notifier
 
     async def create(self, body: ProposalCreate) -> ProposalOut:
         """Create a proposal and return its public card.
@@ -102,9 +104,13 @@ class ProposalService:
                     else None
                 ),
                 manage_key_hash=self._manage_hash(manage_key),
+                track_code=secrets.token_urlsafe(6),
             )
         )
-        return self._to_out(proposal, from_niche, to_niche, mechanic, manage_key)
+        refs = ProposalRefs(from_niche, to_niche, mechanic)
+        return self._to_out(
+            proposal, refs, manage_key=manage_key, for_creator=True
+        )
 
     async def preview_pitch(self, body: ProposalCreate) -> str:
         """Render the pitch letter without creating a proposal.
@@ -137,10 +143,14 @@ class ProposalService:
         Raises:
             HTTPException: No proposal with that id.
         """
-        proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
-        if not self._is_creator(proposal, creator_key):
+        proposal, refs = await self._load(proposal_id)
+        is_creator = self._is_creator(proposal, creator_key)
+        if not is_creator:
             proposal = await self._proposal_repo.register_view(proposal)
-        return self._to_out(proposal, from_niche, to_niche, mechanic)
+            await self._notifier.notify_view(
+                proposal, refs.from_niche, refs.to_niche
+            )
+        return self._to_out(proposal, refs, for_creator=is_creator)
 
     async def respond(
         self, proposal_id: str, action: str, creator_key: str | None = None
@@ -172,8 +182,11 @@ class ProposalService:
         if not applied:
             raise HTTPException(status.HTTP_409_CONFLICT, "conflict: proposal-answered")
 
-        proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
-        return self._to_out(proposal, from_niche, to_niche, mechanic)
+        proposal, refs = await self._load(proposal_id)
+        await self._notifier.notify_response(
+            proposal, refs.from_niche, refs.to_niche, new_status
+        )
+        return self._to_out(proposal, refs)
 
     async def update_design(
         self, proposal_id: str, body: ProposalDesign
@@ -200,8 +213,8 @@ class ProposalService:
         proposal = await self._proposal_repo.update_design(
             proposal, theme=body.theme, font=body.font, frame=body.frame
         )
-        from_niche, to_niche, mechanic = await self._load_refs(proposal)
-        return self._to_out(proposal, from_niche, to_niche, mechanic)
+        refs = await self._load_refs(proposal)
+        return self._to_out(proposal, refs, for_creator=True)
 
     async def attach_logo(
         self, proposal_id: str, data: bytes, content_type: str
@@ -312,18 +325,18 @@ class ProposalService:
         Raises:
             HTTPException: No proposal with that id.
         """
-        proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
-        from_label = proposal.from_business_name or from_niche.name
+        proposal, refs = await self._load(proposal_id)
+        from_label = proposal.from_business_name or refs.from_niche.name
         # The coupon speaks to the partner's client: dedicated client
         # wording first, then the pair slot's paired preset — never the
         # partner-facing offer with its mechanic jargon.
         presets = await self._catalog_repo.find_fit_presets(
-            from_niche.id, to_niche.id, mechanic.id
-        ) or mechanic.offer_presets
+            refs.from_niche.id, refs.to_niche.id, refs.mechanic.id
+        ) or refs.mechanic.offer_presets
         offer = (
             (proposal.coupon_text or "").strip()
             or (presets[0]["coupon"] if presets else "")
-            or mechanic.default_offer
+            or refs.mechanic.default_offer
         )
         offer = offer[:1].upper() + offer[1:] if offer else offer
 
@@ -361,8 +374,8 @@ class ProposalService:
         Raises:
             HTTPException: No proposal with that id.
         """
-        proposal, _, to_niche, _ = await self._load(proposal_id)
-        to_label = proposal.to_business_name or to_niche.name
+        proposal, refs = await self._load(proposal_id)
+        to_label = proposal.to_business_name or refs.to_niche.name
         author_line = ", ".join(
             part for part in (proposal.author_name, proposal.from_business_name) if part
         ) or None
@@ -400,32 +413,30 @@ class ProposalService:
 
     async def _load(
         self, proposal_id: str
-    ) -> tuple[Proposal, Niche, Niche, Mechanic]:
+    ) -> tuple[Proposal, ProposalRefs]:
         """Fetch a proposal with its referenced entities.
 
         Args:
             proposal_id: Public proposal identifier.
 
         Returns:
-            (proposal, from_niche, to_niche, mechanic).
+            (proposal, ProposalRefs).
 
         Raises:
             HTTPException: Missing proposal or broken references.
         """
         proposal = await self._require(proposal_id)
-        from_niche, to_niche, mechanic = await self._load_refs(proposal)
-        return proposal, from_niche, to_niche, mechanic
+        refs = await self._load_refs(proposal)
+        return proposal, refs
 
-    async def _load_refs(
-        self, proposal: Proposal
-    ) -> tuple[Niche, Niche, Mechanic]:
+    async def _load_refs(self, proposal: Proposal) -> ProposalRefs:
         """Resolve the niche/mechanic entities a proposal references.
 
         Args:
             proposal: Fetched proposal record.
 
         Returns:
-            (from_niche, to_niche, mechanic).
+            ProposalRefs(from_niche, to_niche, mechanic).
 
         Raises:
             HTTPException: Broken references.
@@ -435,7 +446,7 @@ class ProposalService:
         mechanic = await self._catalog_repo.get_mechanic(proposal.mechanic_id)
         if from_niche is None or to_niche is None or mechanic is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: proposal-references {proposal.id}")
-        return from_niche, to_niche, mechanic
+        return ProposalRefs(from_niche, to_niche, mechanic)
 
     def _is_creator(self, proposal: Proposal, creator_key: str | None) -> bool:
         """Check a manage key against the card's stored hash.
@@ -529,22 +540,22 @@ class ProposalService:
         """
         return hashlib.sha256(key.encode()).hexdigest()
 
-    @staticmethod
     def _to_out(
+        self,
         proposal: Proposal,
-        from_niche: Niche,
-        to_niche: Niche,
-        mechanic: Mechanic,
+        refs: ProposalRefs,
+        *,
         manage_key: str | None = None,
+        for_creator: bool = False,
     ) -> ProposalOut:
         """Map the record to its public card.
 
         Args:
             proposal: Proposal record.
-            from_niche: Author niche.
-            to_niche: Partner niche.
-            mechanic: Mechanic.
+            refs: Resolved niche/mechanic references.
             manage_key: Creator key — set only in the create() response.
+            for_creator: Include the read-level track code and the bot
+                deep link — creator-only, never served on the public card.
 
         Returns:
             ProposalOut for the API response.
@@ -552,9 +563,9 @@ class ProposalService:
         return ProposalOut(
             id=proposal.id,
             share_path=f"/#/p/{proposal.id}",
-            from_niche=from_niche.name,
-            to_niche=to_niche.name,
-            mechanic_name=mechanic.name,
+            from_niche=refs.from_niche.name,
+            to_niche=refs.to_niche.name,
+            mechanic_name=refs.mechanic.name,
             to_business_name=proposal.to_business_name,
             to_business_address=proposal.to_business_address,
             author_name=proposal.author_name,
@@ -573,6 +584,12 @@ class ProposalService:
             status=proposal.status,
             has_logo=proposal.logo_key is not None,
             manage_key=manage_key,
+            track_code=proposal.track_code if for_creator else None,
+            bot_url=(
+                self._renderers.links.bot_link(proposal.track_code)
+                if for_creator
+                else None
+            ),
             views=proposal.views,
             created_at=proposal.created_at,
         )

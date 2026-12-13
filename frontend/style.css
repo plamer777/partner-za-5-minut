@@ -326,6 +326,24 @@ textarea { resize: vertical; min-height: 70px; }
 }
 .contact-chip:hover { border-color: var(--t-accent); background: var(--t-accent-soft); }
 
+/* ---------- Telegram-уведомления ---------- */
+.tg-block {
+  max-width: 640px; margin: 22px auto 0; padding: 18px 20px;
+  border: 1px solid var(--t-line); border-radius: var(--radius);
+  background: var(--t-card); text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  animation: rise 0.5s ease 0.35s backwards;
+}
+.tg-title { font-size: 0.95rem; font-weight: 700; }
+.tg-hint { font-size: 0.82rem; color: var(--t-soft); margin: 0; }
+.tg-code-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.tg-code {
+  font-size: 1.05rem; font-weight: 700; letter-spacing: 0.12em;
+  border: 1.5px dashed var(--t-line); border-radius: 8px;
+  padding: 8px 16px; background: var(--t-accent-soft); color: var(--t-accent-text);
+}
+.tg-fallback code { font-size: 0.8rem; }
+
 /* ---------- Модалка пояснения ---------- */
 .modal-overlay {
   position: fixed; inset: 0; z-index: 60; padding: 20px;

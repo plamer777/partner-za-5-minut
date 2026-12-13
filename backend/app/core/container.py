@@ -16,13 +16,19 @@ from app.infrastructure.persistence.repositories import (
     ColocationRepository,
     PoiRepository,
     ProposalRepository,
+    TrackingRepository,
+)
+from app.infrastructure.persistence.repositories.proposal_repos import (
+    ProposalRepos,
 )
 from app.infrastructure.persistence.seeding import CatalogSeeder
 from app.infrastructure.storage.client import ObjectStorage
 from app.infrastructure.storage.minio_storage import MinioStorage
+from app.infrastructure.telegram.sender import TelegramSender
 from app.services.catalog_service import CatalogService
 from app.services.colocation_service import ColocationService
 from app.services.nearby_service import NearbyService
+from app.services.notifying.proposal_notifier import ProposalNotifier
 from app.services.proposal_service import ProposalService
 from app.services.rendering.coupon import CouponRenderer
 from app.services.rendering.invitation import InvitationRenderer
@@ -77,8 +83,12 @@ class Container:
             coupon=CouponRenderer(self.settings, QrRenderer()),
             invitation=InvitationRenderer(self.settings, QrRenderer()),
             logo=LogoNormalizer(),
-            links=LinkResolver(self.settings.PUBLIC_BASE_URL),
+            links=LinkResolver(
+                self.settings.PUBLIC_BASE_URL,
+                self.settings.TELEGRAM_BOT_USERNAME,
+            ),
         )
+        self.telegram_sender = TelegramSender(self.settings)
 
     def _build_geo_chain(self) -> GeoSearchClient:
         """Assemble the geo provider chain, most-reliable first.
@@ -130,10 +140,14 @@ class Container:
         """
         return ProposalService(
             config=self.settings,
-            catalog_repo=CatalogRepository(session),
-            proposal_repo=ProposalRepository(session),
+            repos=ProposalRepos(
+                CatalogRepository(session), ProposalRepository(session)
+            ),
             renderers=self.renderers,
             storage=self.storage,
+            notifier=ProposalNotifier(
+                TrackingRepository(session), self.telegram_sender
+            ),
         )
 
     def nearby_service(self, session: AsyncSession) -> NearbyService:
@@ -192,4 +206,5 @@ class Container:
         await self.geo_client.aclose()
         await self.storage.aclose()
         await self.cache.aclose()
+        await self.telegram_sender.aclose()
         await self.engine.dispose()

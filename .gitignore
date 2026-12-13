@@ -31,3 +31,4 @@ htmlcov/
 # Tooling artifacts
 .playwright-mcp/
 .complexipy_cache/
+bot-assets/

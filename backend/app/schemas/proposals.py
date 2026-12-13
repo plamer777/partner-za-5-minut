@@ -146,5 +146,9 @@ class ProposalOut(BaseModel):
     status: str
     has_logo: bool
     manage_key: str | None = None
+    # Read-level subscription code + bot deep link — only ever filled
+    # for the creator, never on the public card.
+    track_code: str | None = None
+    bot_url: str | None = None
     views: int
     created_at: datetime

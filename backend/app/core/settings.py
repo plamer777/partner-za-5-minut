@@ -7,7 +7,7 @@ single importable source of configuration — import it where needed.
 import re
 from pathlib import Path
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -95,6 +95,8 @@ GEO_CACHE_KEY_PREFIX = "geo:"
 # Credential query params httpx would otherwise print in request logs —
 # the log filter masks `name=***` before emission.
 LOG_SECRET_PARAM_RE = re.compile(r"(apiKey|api_key|access_token)=[\w\-]+")
+# Bot API carries the token in the path, not a query param.
+LOG_SECRET_PATH_RE = re.compile(r"/bot[^/]+")
 
 # Channel types that render with a label — phone/other pass the value bare.
 CONTACT_LABELS = {
@@ -113,6 +115,18 @@ DEFAULT_PITCH_TEMPLATE = (
     "Это бесплатный канал новых клиентов для нас обоих. "
     "Готов рассказать детали за 10 минут — подскажите, когда удобно?\n\n{contact}"
 )
+
+# Telegram bot text protocol: track codes, deep links, callback payloads.
+TRACK_CODE_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
+TELEGRAM_DEEP_LINK_PREFIX = "trk_"
+TELEGRAM_CALLBACK_PREFIX = "trk"
+
+# Proposal status → short Russian label in bot replies.
+BOT_STATUS_LABELS = {
+    "pending": "ожидает ответа",
+    "accepted": "принято ✅",
+    "declined": "отклонено ❌",
+}
 
 
 class Settings(BaseSettings):
@@ -206,6 +220,18 @@ class Settings(BaseSettings):
 
     # Celery broker (co-location collection job).
     REDIS_URL: str = "redis://localhost:6379/0"
+
+    # Telegram: the bot container serves subscribe/list/untrack commands
+    # while the API itself pushes view/response events via Bot API —
+    # sendMessage needs only the token, no running bot. Without a token
+    # the sender is a no-op and the bot process refuses to start.
+    TELEGRAM_BOT_TOKEN: SecretStr | None = None
+    TELEGRAM_BOT_USERNAME: str = ""
+    TELEGRAM_API_BASE: str = "https://api.telegram.org"
+    TELEGRAM_SEND_TIMEOUT_SECONDS: float = 10.0
+    TELEGRAM_POLLING_TIMEOUT_SECONDS: int = 30
+    TELEGRAM_STARTUP_ATTEMPTS: int = 3
+    TELEGRAM_STARTUP_RETRY_DELAY_SECONDS: float = 5.0
 
     # MinIO/S3 for proposal logos. Dev defaults match docker-compose.
     S3_ENDPOINT: str = "http://localhost:9000"

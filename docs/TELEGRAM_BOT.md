@@ -47,12 +47,14 @@ DeribitDataservice (`app/bots/telegram`): тонкие handlers → actions →
 backend в тот же момент:
 
 - `ProposalService.get_and_register_view` — когда просмотр реально
-  засчитан (не создатель, не повтор) → `tracking.notify_view(proposal)`
+  засчитан (не создатель, не повтор) → `notifier.notify_view(proposal)`
 - `ProposalService.respond` — партнёр ответил →
-  `tracking.notify_response(proposal, action)`
+  `notifier.notify_response(proposal, action)`
 
-`TrackingService.notify_*` достаёт `chat_id` подписчиков из
+`ProposalNotifier` (`services/notifying/`) — дочерний объект уровня
+`LinkResolver`: достаёт `chat_id` подписчиков из
 `telegram_subscriptions` и отправляет текст через `TelegramSender`.
+Сервис не зависит от сервиса — отправка живёт в dependency-объекте.
 Ошибки Telegram внутри `notify_*` гасятся и логируются —
 уведомление никогда не роняет основной запрос.
 
@@ -98,12 +100,14 @@ backend/app/bots/telegram/
 
 ### Слой приложения (backend)
 
-- `app/services/tracking_service.py` — один use case на два процесса:
-  - bot-facing: `subscribe(chat_id, code)`, `list_tracked(chat_id)`,
-    `status(chat_id, code)`, `unsubscribe(chat_id, code)`
-  - api-facing: `notify_view(proposal)`, `notify_response(proposal,
-    action)` — guarded (`except Exception` + log), тексты — приватные
-    методы того же класса
+- `app/services/tracking_service.py` — bot-facing use case:
+  `subscribe(chat_id, code)`, `list_tracked(chat_id)`,
+  `status(chat_id, code)`, `unsubscribe(chat_id, code)` — вызывается
+  только контейнером бота
+- `app/services/notifying/proposal_notifier.py` — `ProposalNotifier`:
+  `notify_view(proposal)`, `notify_response(proposal, action)` —
+  guarded (`except Exception` + log); инжектируется в
+  `ProposalService` как обычная зависимость
 - `app/infrastructure/telegram/sender.py` — `TelegramSender`: тонкий
   httpx-клиент `sendMessage`, зеркало `OsmClient`/`MinioStorage`
 - `app/infrastructure/persistence/models/telegram_subscription.py` +

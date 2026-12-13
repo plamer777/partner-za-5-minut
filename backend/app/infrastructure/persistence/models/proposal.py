@@ -39,6 +39,9 @@ class Proposal(SQLModel, table=True):
     )
     logo_key: str | None = None
     manage_key_hash: str | None = None
+    # Read-level secret: subscribes a chat and shows stats, grants no
+    # edit rights — unlike manage_key it is safe to show the creator.
+    track_code: str | None = Field(default=None, index=True)
     status: str = ProposalStatus.PENDING
     responded_at: datetime | None = None
     views: int = 0

@@ -7,14 +7,19 @@ from urllib.parse import urlsplit, urlunsplit
 class LinkResolver:
     """Builds public URLs a scanned phone can actually reach."""
 
-    def __init__(self, public_base_url: str | None) -> None:
-        """Bind the optional deployment override.
+    def __init__(
+        self, public_base_url: str | None, bot_username: str = ""
+    ) -> None:
+        """Bind the optional deployment overrides.
 
         Args:
             public_base_url: Configured public origin; wins over any
                 request-derived base.
+            bot_username: Telegram bot handle for subscribe deep links;
+                empty disables bot links.
         """
         self._override = public_base_url
+        self._bot_username = bot_username.lstrip("@")
 
     def url(self, proposal_id: str, request_base: str) -> str:
         """Absolute share URL for QR codes and PDF links.
@@ -27,6 +32,22 @@ class LinkResolver:
             Absolute "…/#/p/<id>" link.
         """
         return f"{self.base(request_base).rstrip('/')}/#/p/{proposal_id}"
+
+    def bot_link(self, track_code: str | None) -> str | None:
+        """Deep link subscribing a chat to proposal events.
+
+        Carries the track code as the `/start` payload, so tapping it
+        subscribes without any typing.
+
+        Args:
+            track_code: Read-level code printed on the creator's card.
+
+        Returns:
+            t.me deep link, or None without code/username configured.
+        """
+        if not track_code or not self._bot_username:
+            return None
+        return f"https://t.me/{self._bot_username}?start=trk_{track_code}"
 
     def base(self, request_base: str) -> str:
         """Resolve the public origin baked into QR/share links.

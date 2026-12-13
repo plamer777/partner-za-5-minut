@@ -1,7 +1,7 @@
-"""Test doubles for system boundaries: the geo-search client.
+"""Test doubles for system boundaries: geo, cache, storage, telegram.
 
-The double holds the `GeoSearchClient` contract: every call is recorded,
-the answer is scripted inside the test, failures are injected as errors.
+Each double holds its boundary contract: every call is recorded, the
+answer is scripted inside the test, failures are injected as errors.
 """
 
 from typing import Any
@@ -10,6 +10,8 @@ from app.infrastructure.cache.client import GeoCacheStore
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.storage.client import ObjectStorage
 from app.infrastructure.storage.exceptions import StorageObjectMissing
+from app.infrastructure.telegram.exceptions import TelegramSendError
+from app.infrastructure.telegram.sender import TelegramSender
 
 
 class FakeGeoClient(GeoSearchClient):
@@ -226,4 +228,32 @@ class FakeStorage(ObjectStorage):
 
     async def aclose(self) -> None:
         """Record that the storage was closed."""
+        self.closed = True
+
+
+class FakeTelegramSender(TelegramSender):
+    """Captures outbound bot messages; a scripted flag fails them."""
+
+    def __init__(self) -> None:
+        """Start with an empty outbox — no HTTP client is needed."""
+        self.sent: list[tuple[int, str]] = []
+        self.fail = False
+        self.closed = False
+
+    async def send(self, chat_id: int, text: str) -> None:
+        """Record or reject the message.
+
+        Args:
+            chat_id: Target chat.
+            text: HTML body.
+
+        Raises:
+            TelegramSendError: Scripted delivery failure.
+        """
+        if self.fail:
+            raise TelegramSendError(chat_id, RuntimeError("api down"))
+        self.sent.append((chat_id, text))
+
+    async def aclose(self) -> None:
+        """Record that the sender was closed."""
         self.closed = True

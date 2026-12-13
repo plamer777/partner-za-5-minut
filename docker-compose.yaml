@@ -122,6 +122,27 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Telegram bot: owner notifications (views/responses) + subscription
+  # commands. Polls getUpdates; the API process itself pushes notifications.
+  # Restart policy is "no" — main() runs its own bounded startup retries.
+  bot:
+    build: .
+    command: python -m app.bots.telegram.main
+    profiles: ["telegram"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-env
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN in .env or env}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
 volumes:
   pgdata:
   s3data:

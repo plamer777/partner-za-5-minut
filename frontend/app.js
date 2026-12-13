@@ -861,6 +861,15 @@ const ProposalPage = {
       }
       setTimeout(() => (toast.value = ""), 2600);
     };
+    const copyCode = async () => {
+      try {
+        await navigator.clipboard.writeText(card.value.track_code);
+        toast.value = "Код скопирован — отправьте его боту командой /track";
+      } catch (e) {
+        toast.value = "Не удалось скопировать — выделите код вручную";
+      }
+      setTimeout(() => (toast.value = ""), 2600);
+    };
     const respond = async (action) => {
       try {
         card.value = await api.post(`/proposals/${props.id}/respond`, { action, creator_key: creatorKey() });
@@ -898,7 +907,7 @@ const ProposalPage = {
     const pdfUrl = (kind) =>
       `/api/v1/proposals/${props.id}/${kind === "coupon" ? "download" : "invitation"}` +
       `?inline=1&v=${designVer.value}`;
-    return { card, logoBroken, error, toast, copy, link, respond, contactLinks,
+    return { card, logoBroken, error, toast, copy, copyCode, link, respond, contactLinks,
              contactLabel,
              isCreator, preview, togglePreview, backdropDown, applyDesign, designBusy,
              designVer, pdfUrl };
@@ -976,6 +985,16 @@ const ProposalPage = {
               <span class="send-hint">Открытые контакты партнёра — отправьте сразу:</span>
               <a v-for="c in contactLinks" :key="c.href" class="contact-chip"
                  :href="c.href" target="_blank" rel="noopener">{{ c.label }}</a>
+            </div>
+            <div class="tg-block" v-if="card.track_code">
+              <div class="tg-title">Telegram-уведомления</div>
+              <p class="tg-hint">Узнавайте первым, когда партнёр откроет карточку или ответит.</p>
+              <a v-if="card.bot_url" class="btn" :href="card.bot_url" target="_blank" rel="noopener">Подключить в Telegram</a>
+              <div class="tg-code-row">
+                <code class="tg-code">{{ card.track_code }}</code>
+                <button class="btn ghost sm" @click="copyCode">Копировать код</button>
+              </div>
+              <p class="tg-hint tg-fallback">Или вручную: откройте бота и отправьте <code>/track {{ card.track_code }}</code></p>
             </div>
           </template>
         </div>

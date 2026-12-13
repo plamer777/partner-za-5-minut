@@ -8,7 +8,7 @@ rewrites the formatted message before emission.
 
 import logging
 
-from app.core.settings import LOG_SECRET_PARAM_RE
+from app.core.settings import LOG_SECRET_PARAM_RE, LOG_SECRET_PATH_RE
 
 
 class SecretRedactionFilter(logging.Filter):
@@ -24,8 +24,10 @@ class SecretRedactionFilter(logging.Filter):
             True — the record is always kept, only masked.
         """
         rendered = record.getMessage()
-        if LOG_SECRET_PARAM_RE.search(rendered):
-            record.msg = LOG_SECRET_PARAM_RE.sub(r"\1=***", rendered)
+        masked = LOG_SECRET_PARAM_RE.sub(r"\1=***", rendered)
+        masked = LOG_SECRET_PATH_RE.sub("/bot***", masked)
+        if masked != rendered:
+            record.msg = masked
             record.args = ()
         return True
 

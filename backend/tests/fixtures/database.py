@@ -30,6 +30,7 @@ ALEMBIC_INI_PATH = Path(__file__).resolve().parents[2] / "alembic.ini"
 # Mutable tables; the catalog (niches/fits/mechanics) is seeded once per session.
 MUTABLE_TABLES = (
     "proposals",
+    "telegram_subscriptions",
     "niche_colocations",
     "niche_pois",
 )
