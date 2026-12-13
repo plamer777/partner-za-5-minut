@@ -21,7 +21,7 @@ def proposal_body(**overrides: str) -> dict:
         "to_business_name": "Beans",
         "author_name": "Анна",
         "from_business_name": "Ласка",
-        "contact_text": "+7 900 111-22-33",
+        "contacts": [{"type": "phone", "value": "+7 900 111-22-33"}],
         "offer_text": "скидка 10% на любую услугу",
     }
     body.update(overrides)

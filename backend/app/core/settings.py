@@ -96,13 +96,22 @@ GEO_CACHE_KEY_PREFIX = "geo:"
 # the log filter masks `name=***` before emission.
 LOG_SECRET_PARAM_RE = re.compile(r"(apiKey|api_key|access_token)=[\w\-]+")
 
+# Channel types that render with a label — phone/other pass the value bare.
+CONTACT_LABELS = {
+    "telegram": "Telegram",
+    "whatsapp": "WhatsApp",
+    "email": "e-mail",
+    "vk": "VK",
+    "max": "MAX",
+}
+
 # Fallback pitch when a pair has no template of its own.
 DEFAULT_PITCH_TEMPLATE = (
-    "Здравствуйте! Я {author}, у меня {from_niche}{from_business} по соседству с вами. "
-    "Наши клиенты — одна аудитория, и я хочу предложить простую механику "
-    "взаимных рекомендаций: {offer}. "
-    "Для вас это бесплатный канал новых клиентов, для нас — тоже. "
-    "Могу показать детали за 10 минут — подскажите, когда удобно?\n\n{contact}"
+    "Добрый день! Меня зовут {author}, я представляю {from_niche}{from_business} "
+    "по соседству с вами. Наши клиенты — одна аудитория, поэтому предлагаю "
+    "простую механику взаимных рекомендаций: {offer}. "
+    "Это бесплатный канал новых клиентов для нас обоих. "
+    "Готов рассказать детали за 10 минут — подскажите, когда удобно?\n\n{contact}"
 )
 
 

@@ -21,6 +21,7 @@ from app.infrastructure.storage.exceptions import (
     StorageObjectMissing,
 )
 from app.schemas.proposals import (
+    ContactChannel,
     ProposalCreate,
     ProposalDesign,
     ProposalOut,
@@ -89,7 +90,7 @@ class ProposalService:
                 author_name=body.author_name,
                 from_business_name=body.from_business_name,
                 from_business_address=body.from_business_address,
-                contact_text=body.contact_text,
+                contact_channels=[c.model_dump() for c in body.contacts],
                 offer_text=body.offer_text,
                 pitch_text=pitch_text,
                 theme=body.theme,
@@ -283,6 +284,7 @@ class ProposalService:
         proposal, from_niche, _, mechanic = await self._load(proposal_id)
         from_label = proposal.from_business_name or from_niche.name
         offer = proposal.offer_text.strip() or mechanic.default_offer
+        offer = offer[:1].upper() + offer[1:] if offer else offer
 
         # The coupon is the client-facing artifact: issuer identity, the
         # deal and where to redeem it — nothing else. No QR, no product
@@ -293,7 +295,7 @@ class ProposalService:
                 from_label=from_label,
                 from_address=proposal.from_business_address,
                 to_business_name=proposal.to_business_name,
-                contact_text=proposal.contact_text,
+                contacts=self._contact_lines(proposal),
                 theme=proposal.theme,
                 font=proposal.font,
                 frame=proposal.frame,
@@ -486,10 +488,25 @@ class ProposalService:
                 to_business_name=body.to_business_name,
                 author_name=body.author_name,
                 from_business_name=body.from_business_name,
-                contact_text=body.contact_text,
+                contacts=body.contacts,
                 offer_text=body.offer_text,
             ),
         )
+
+    @staticmethod
+    def _contact_lines(proposal: Proposal) -> list[str]:
+        """Render the proposal's contact channels as display lines.
+
+        Args:
+            proposal: Fetched proposal record.
+
+        Returns:
+            Display strings for PDF footers.
+        """
+        return [
+            ContactChannel(**channel).display
+            for channel in proposal.contact_channels or []
+        ]
 
     @staticmethod
     def _manage_hash(key: str) -> str:
@@ -547,7 +564,9 @@ class ProposalService:
             author_name=proposal.author_name,
             from_business_name=proposal.from_business_name,
             from_business_address=proposal.from_business_address,
-            contact_text=proposal.contact_text,
+            contacts=[
+                ContactChannel(**c) for c in proposal.contact_channels or []
+            ],
             offer_text=proposal.offer_text,
             pitch_text=proposal.pitch_text,
             theme=proposal.theme,

@@ -125,19 +125,50 @@ async def test_create_with_empty_offer_falls_back_to_mechanic_default(
 async def test_create_personalizes_pitch_with_business_and_contact(
     http_client: httpx.AsyncClient,
 ) -> None:
-    """from_business_name and contact_text land inside the pitch text."""
+    """from_business_name and contacts land inside the pitch text."""
     response = await http_client.post(
         "/api/v1/proposals",
-        json=proposal_body(from_business_name="Ласка", contact_text="tg @laska"),
+        json=proposal_body(
+            from_business_name="Ласка",
+            contacts=[{"type": "telegram", "value": "@laska"}],
+        ),
     )
 
     assert response.status_code == 201
     card = response.json()
     # Bare brand name is anchored by the niche: «салон красоты «Ласка»».
     assert "салон красоты «Ласка»" in card["pitch_text"]
-    assert "tg @laska" in card["pitch_text"]
+    assert "Telegram: @laska" in card["pitch_text"]
     assert card["status"] == "pending"
     assert card["has_logo"] is False
+
+
+async def test_create_lists_all_contacts_in_pitch(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """Every contact channel lands in the pitch line and on the card."""
+    response = await http_client.post(
+        "/api/v1/proposals",
+        json=proposal_body(
+            contacts=[
+                {"type": "phone", "value": "+7 900 111-22-33"},
+                {"type": "telegram", "value": "@anna"},
+                {"type": "whatsapp", "value": "+7 900 444-55-66"},
+            ],
+        ),
+    )
+
+    assert response.status_code == 201
+    card = response.json()
+    assert card["contacts"] == [
+        {"type": "phone", "value": "+7 900 111-22-33"},
+        {"type": "telegram", "value": "@anna"},
+        {"type": "whatsapp", "value": "+7 900 444-55-66"},
+    ]
+    assert "Написать мне:" in card["pitch_text"]
+    assert "+7 900 111-22-33" in card["pitch_text"]
+    assert "Telegram: @anna" in card["pitch_text"]
+    assert "WhatsApp: +7 900 444-55-66" in card["pitch_text"]
 
 
 async def test_create_pitch_keeps_full_form_business_name(

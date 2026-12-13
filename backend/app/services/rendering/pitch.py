@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.core.settings import DEFAULT_PITCH_TEMPLATE
 from app.infrastructure.persistence.models import Mechanic, Niche
+from app.schemas.proposals import ContactChannel
 
 
 class PitchContext(BaseModel):
@@ -26,7 +27,7 @@ class PitchContext(BaseModel):
     to_business_name: str | None
     author_name: str | None
     from_business_name: str | None
-    contact_text: str | None
+    contacts: list[ContactChannel]
     offer_text: str
 
 
@@ -57,7 +58,10 @@ class PitchRenderer:
         else:
             from_label = f"{niche_name} «{raw_name}»"
 
-        contact_line = f"Написать мне: {context.contact_text}" if context.contact_text else ""
+        contact_line = (
+            "Написать мне: " + "; ".join(c.display for c in context.contacts)
+            if context.contacts else ""
+        )
         text = (template or DEFAULT_PITCH_TEMPLATE).format(
             from_niche=from_label,
             to_niche=context.to_niche.name.lower(),

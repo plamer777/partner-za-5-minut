@@ -51,11 +51,24 @@ const FONTS = [
   { id: "ptsans",     name: "PT Sans" },
   { id: "ptserif",    name: "PT Serif" },
   { id: "playfair",   name: "Playfair" },
+  { id: "caveat",     name: "Caveat" },
+  { id: "marck",      name: "Marck Script" },
+  { id: "badscript",  name: "Bad Script" },
 ];
 const FRAMES = [
   { id: "classic", name: "Классическая" },
   { id: "ticket", name: "Купонная" },
   { id: "minimal", name: "Минимум" },
+];
+/* Каналы связи автора: тип задаёт подпись в письме и на карточке. */
+const CONTACT_TYPES = [
+  { id: "phone",    name: "Телефон" },
+  { id: "telegram", name: "Telegram" },
+  { id: "whatsapp", name: "WhatsApp" },
+  { id: "email",    name: "E-mail" },
+  { id: "vk",       name: "VK" },
+  { id: "max",      name: "MAX" },
+  { id: "other",    name: "Другое" },
 ];
 /* Варианты оффера приходят от выбранной механики (offer_examples из
    каталога) — пилюли не могут противоречить механике. */
@@ -69,7 +82,8 @@ const wizard = { fromSlug: null, toSlug: null, mechSlug: null, to: null, mechani
    только когда пользователь меняет выбор выше по воронке. */
 const draft = reactive({
   address: "", picked: null, places: null, resolved: "", selected: null,
-  offer: "", author: "", fromBusiness: "", contact: "",
+  offer: "", author: "", fromBusiness: "",
+  contacts: [{ type: "phone", value: "" }],
   pitch: "", pitchCustom: false,
   theme: "choco", font: "sans", frame: "classic",
 });
@@ -82,6 +96,12 @@ try {
   if (saved && saved.wizard) {
     Object.assign(wizard, saved.wizard);
     Object.assign(draft, saved.draft || {});
+    // Черновики до списка контактов хранили одну строку — сворачиваем её
+    // в первый канал, чтобы введённый контакт не пропал.
+    if (saved.draft && saved.draft.contact && !saved.draft.contacts) {
+      draft.contacts = [{ type: "phone", value: saved.draft.contact }];
+    }
+    delete draft.contact;
   }
 } catch (e) { /* private mode / битые данные — начинаем с чистого листа */ }
 
@@ -112,6 +132,17 @@ const CATEGORY_LABELS = {
 function categoryLabel(raw) {
   const value = (raw || "").split("=").pop();
   return CATEGORY_LABELS[value] || value || "бизнес";
+}
+/* Контакты автора → тело запроса: пустые строки не уходят на бэк. */
+function payloadContacts() {
+  return draft.contacts
+    .filter(c => (c.value || "").trim())
+    .map(c => ({ type: c.type, value: c.value.trim() }));
+}
+/* Подпись контакта на карточке — как display на бэке. */
+function contactLabel(c) {
+  const t = (CONTACT_TYPES.find(x => x.id === c.type) || {}).name;
+  return ["phone", "other"].includes(c.type) || !t ? c.value : t + ": " + c.value;
 }
 
 const Loader = {
@@ -467,7 +498,7 @@ const StepOffer = {
           to_business_name: draft.selected ? draft.selected.name : null,
           author_name: draft.author.trim() || null,
           from_business_name: draft.fromBusiness.trim() || null,
-          contact_text: draft.contact.trim() || null,
+          contacts: payloadContacts(),
           offer_text: draft.offer,
         });
         if (!draft.pitchCustom) draft.pitch = data.pitch_text;
@@ -477,7 +508,8 @@ const StepOffer = {
 
     let pitchTimer = null;
     watch(
-      () => [draft.offer, draft.author, draft.contact, draft.fromBusiness,
+      () => [draft.offer, draft.author, draft.fromBusiness,
+             draft.contacts.map(c => c.type + c.value).join("|"),
              draft.selected && draft.selected.name],
       () => {
         if (draft.pitchCustom) return;
@@ -518,7 +550,7 @@ const StepOffer = {
           author_name: draft.author.trim() || null,
           from_business_name: draft.fromBusiness.trim() || null,
           from_business_address: draft.picked ? draft.picked.display : null,
-          contact_text: draft.contact.trim() || null,
+          contacts: payloadContacts(),
           offer_text: draft.offer,
           pitch_text: draft.pitch.trim() || null,
           theme: draft.theme,
@@ -551,7 +583,7 @@ const StepOffer = {
       draft, suggestions, searching, searchFailed, sugIndex, onSuggestKeys,
       logoPreview, error, sending, offerPresets,
       pickAddress, submit, categoryLabel, onLogo, placeContacts, resetPitch,
-      THEMES, FONTS, FRAMES,
+      THEMES, FONTS, FRAMES, CONTACT_TYPES,
     };
   },
   template: `
@@ -626,7 +658,16 @@ const StepOffer = {
         <label>О вас</label>
         <input type="text" v-model="draft.fromBusiness" placeholder="Название вашего бизнеса, например: «Ласка»" />
         <input type="text" v-model="draft.author" placeholder="Ваше имя" style="margin-top:10px" />
-        <input type="text" v-model="draft.contact" placeholder="Контакт для ответа: телефон или Telegram" style="margin-top:10px" />
+        <div class="contact-row" v-for="(c, i) in draft.contacts" :key="i">
+          <select v-model="c.type" class="contact-type">
+            <option v-for="t in CONTACT_TYPES" :key="t.id" :value="t.id">{{ t.name }}</option>
+          </select>
+          <input type="text" v-model="c.value" placeholder="Номер, @ник или адрес" />
+          <button type="button" class="contact-del" v-if="draft.contacts.length > 1"
+                  @click="draft.contacts.splice(i, 1)" title="Удалить контакт">✕</button>
+        </div>
+        <button type="button" class="btn ghost contact-add" v-if="draft.contacts.length < 5"
+                @click="draft.contacts.push({ type: 'phone', value: '' })">+ Добавить контакт</button>
       </div>
 
       <div class="form-block">
@@ -836,6 +877,7 @@ const ProposalPage = {
       `/api/v1/proposals/${props.id}/${kind === "coupon" ? "download" : "invitation"}` +
       `?inline=1&v=${designVer.value}`;
     return { card, logoBroken, error, toast, copy, link, respond, contactLinks,
+             contactLabel,
              isCreator, preview, togglePreview, applyDesign, designBusy,
              designVer, pdfUrl };
   },
@@ -862,7 +904,7 @@ const ProposalPage = {
             <div class="pitch">{{ card.pitch_text }}</div>
             <div class="meta-row">
               <span v-if="card.author_name">От: {{ card.author_name }}<template v-if="card.from_business_name">, {{ card.from_business_name }}</template></span>
-              <span v-if="card.contact_text">{{ card.contact_text }}</span>
+              <span v-for="(c, i) in card.contacts" :key="i">{{ contactLabel(c) }}</span>
               <span v-if="isCreator">Просмотров: {{ card.views }}</span>
             </div>
           </div>

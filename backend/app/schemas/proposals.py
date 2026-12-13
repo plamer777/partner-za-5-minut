@@ -3,11 +3,43 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.settings import CONTACT_LABELS
+
 ProposalTheme = Literal["choco", "graphite", "ivory", "forest"]
 ProposalFont = Literal[
-    "sans", "serif", "montserrat", "ptsans", "ptserif", "playfair"
+    "sans", "serif", "montserrat", "ptsans", "ptserif", "playfair",
+    "caveat", "marck", "badscript",
 ]
 ProposalFrame = Literal["classic", "ticket", "minimal"]
+
+ContactType = Literal[
+    "phone", "telegram", "whatsapp", "email", "vk", "max", "other"
+]
+
+
+class ContactChannel(BaseModel):
+    """One way to reach the proposal's author.
+
+    Attributes:
+        type: Channel kind — renders with a label unless it is a plain
+            phone number or free-form contact.
+        value: The contact itself (number, handle, address).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    type: ContactType = "other"
+    value: str = Field(max_length=120)
+
+    @property
+    def display(self) -> str:
+        """Human-readable form: 'Telegram: @nick' or a bare phone number.
+
+        Returns:
+            Labeled value for named channels, raw value otherwise.
+        """
+        label = CONTACT_LABELS.get(self.type)
+        return f"{label}: {self.value}" if label else self.value
 
 
 class PartnerContacts(BaseModel):
@@ -33,7 +65,7 @@ class ProposalCreate(BaseModel):
     author_name: str | None = Field(default=None, max_length=80)
     from_business_name: str | None = Field(default=None, max_length=120)
     from_business_address: str | None = Field(default=None, max_length=300)
-    contact_text: str | None = Field(default=None, max_length=120)
+    contacts: list[ContactChannel] = Field(default_factory=list, max_length=5)
     offer_text: str = Field(default="", max_length=200)
     pitch_text: str | None = Field(default=None, max_length=1000)
     theme: ProposalTheme = "choco"
@@ -89,7 +121,7 @@ class ProposalOut(BaseModel):
     author_name: str | None
     from_business_name: str | None
     from_business_address: str | None
-    contact_text: str | None
+    contacts: list[ContactChannel]
     offer_text: str
     pitch_text: str
     theme: str

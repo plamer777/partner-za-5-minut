@@ -57,6 +57,33 @@
     font-weight: bold;
     src: url("{{ font_dir }}/PlayfairDisplay-Bold.ttf");
   }
+  @font-face {
+    font-family: "Caveat";
+    src: url("{{ font_dir }}/Caveat-Regular.ttf");
+  }
+  @font-face {
+    font-family: "Caveat";
+    font-weight: bold;
+    src: url("{{ font_dir }}/Caveat-Bold.ttf");
+  }
+  @font-face {
+    font-family: "Marck Script";
+    src: url("{{ font_dir }}/MarckScript-Regular.ttf");
+  }
+  @font-face {
+    font-family: "Marck Script";
+    font-weight: bold;
+    src: url("{{ font_dir }}/MarckScript-Regular.ttf");
+  }
+  @font-face {
+    font-family: "Bad Script";
+    src: url("{{ font_dir }}/BadScript-Regular.ttf");
+  }
+  @font-face {
+    font-family: "Bad Script";
+    font-weight: bold;
+    src: url("{{ font_dir }}/BadScript-Regular.ttf");
+  }
   @page { size: A5 landscape; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -66,6 +93,9 @@
   .f-ptsans     { font-family: "PT Sans", sans-serif; }
   .f-ptserif    { font-family: "PT Serif", serif; }
   .f-playfair   { font-family: "Playfair Display", serif; }
+  .f-caveat     { font-family: "Caveat", cursive; }
+  .f-marck      { font-family: "Marck Script", cursive; }
+  .f-badscript  { font-family: "Bad Script", cursive; }
 
   /* Full palettes: page background, card tint, accent family, ink. */
   .coupon {
@@ -149,7 +179,7 @@
       </div>
       <div class="offer">{{ offer_text }}</div>
       <div class="footer">
-        Предъявите купон при оплате{% if from_address %} — {{ from_label }}, {{ from_address }}{% endif %}.{% if contact_text %} Вопросы: {{ contact_text }}{% endif %}
+        Предъявите купон при оплате{% if from_address %} — {{ from_label }}, {{ from_address }}{% endif %}.{% if contacts %} Вопросы: {{ contacts | join("; ") }}{% endif %}
       </div>
     </div>
   </div>

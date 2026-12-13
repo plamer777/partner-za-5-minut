@@ -18,7 +18,7 @@ class CouponSpec(BaseModel):
         from_label: Issuer identity — business name or niche.
         from_address: Where the client redeems the coupon.
         to_business_name: Partner handing the coupon out, if concrete.
-        contact_text: Optional contact line.
+        contacts: Pre-formatted contact lines for the footer.
         theme: Card theme id (choco/graphite/ivory/forest).
         font: Typeface preset (sans/serif).
         frame: Border preset (classic/ticket/minimal).
@@ -30,7 +30,7 @@ class CouponSpec(BaseModel):
     from_label: str
     from_address: str | None
     to_business_name: str | None
-    contact_text: str | None
+    contacts: list[str] = []
     theme: str = "choco"
     font: str = "sans"
     frame: str = "classic"

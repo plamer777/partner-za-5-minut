@@ -23,7 +23,9 @@ class Proposal(SQLModel, table=True):
     author_name: str | None = None
     from_business_name: str | None = None
     from_business_address: str | None = None
-    contact_text: str | None = None
+    contact_channels: list[dict] = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=False)
+    )
     offer_text: str = ""
     pitch_text: str = ""
     theme: str = "choco"
