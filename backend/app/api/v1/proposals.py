@@ -51,18 +51,21 @@ async def preview_pitch(
 @router.get("/proposals/{proposal_id}", response_model=ProposalOut)
 async def get_proposal(
     proposal_id: str,
+    creator_key: str | None = None,
     service: ProposalService = Depends(get_proposal_service),
 ) -> ProposalOut:
     """Fetch a proposal card and count the view.
 
     Args:
         proposal_id: Public identifier.
+        creator_key: Author's manage key — creator's own opens do not
+            count as views.
         service: Proposal use case.
 
     Returns:
         Proposal card.
     """
-    return await service.get_and_register_view(proposal_id)
+    return await service.get_and_register_view(proposal_id, creator_key)
 
 
 @router.patch("/proposals/{proposal_id}", response_model=ProposalOut)

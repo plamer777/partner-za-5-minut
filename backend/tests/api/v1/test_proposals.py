@@ -94,6 +94,25 @@ async def test_create_defaults_coupon_presets(
     assert card["to_business_contacts"] is None
 
 
+async def test_creator_view_does_not_count(
+    http_client: httpx.AsyncClient,
+) -> None:
+    """Opens carrying the creator's manage key leave the counter intact."""
+    created = (
+        await http_client.post("/api/v1/proposals", json=proposal_body())
+    ).json()
+    key = created["manage_key"]
+
+    own = await http_client.get(
+        f"/api/v1/proposals/{created['id']}?creator_key={key}"
+    )
+    stranger = await http_client.get(f"/api/v1/proposals/{created['id']}")
+
+    assert own.status_code == 200
+    assert own.json()["views"] == 0
+    assert stranger.json()["views"] == 1
+
+
 async def test_get_registers_view_once_per_fetch(
     http_client: httpx.AsyncClient,
 ) -> None:

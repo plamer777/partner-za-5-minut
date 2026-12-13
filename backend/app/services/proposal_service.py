@@ -2,11 +2,9 @@
 
 import hashlib
 import hmac
-import io
 import secrets
 
 from fastapi import HTTPException, status
-from PIL import Image, UnidentifiedImageError
 
 from app.core.settings import Settings
 from app.domain.proposal_status import ProposalStatus
@@ -122,11 +120,15 @@ class ProposalService:
         from_niche, to_niche, mechanic, template = await self._resolve_inputs(body)
         return self._render_pitch(body, from_niche, to_niche, mechanic, template)
 
-    async def get_and_register_view(self, proposal_id: str) -> ProposalOut:
+    async def get_and_register_view(
+        self, proposal_id: str, creator_key: str | None = None
+    ) -> ProposalOut:
         """Fetch a proposal card and count the view.
 
         Args:
             proposal_id: Public proposal identifier.
+            creator_key: Author's manage key — the author's own opens
+                must not inflate the view counter.
 
         Returns:
             Proposal card.
@@ -135,7 +137,8 @@ class ProposalService:
             HTTPException: No proposal with that id.
         """
         proposal, from_niche, to_niche, mechanic = await self._load(proposal_id)
-        proposal = await self._proposal_repo.register_view(proposal)
+        if not self._is_creator(proposal, creator_key):
+            proposal = await self._proposal_repo.register_view(proposal)
         return self._to_out(proposal, from_niche, to_niche, mechanic)
 
     async def respond(
@@ -220,7 +223,13 @@ class ProposalService:
         if len(data) > self._config.LOGO_MAX_BYTES:
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "invalid: logo-size")
 
-        png = self._normalize_logo(data)
+        try:
+            png = self._renderers.logo.normalize(
+                data, self._config.LOGO_MAX_SIDE
+            )
+        except ValueError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid: logo-decode") from exc
+
         key = f"logos/{proposal_id}.png"
         try:
             await self._storage.put(key, png, "image/png")
@@ -349,29 +358,6 @@ class ProposalService:
                 font=proposal.font,
             )
         )
-
-    def _normalize_logo(self, data: bytes) -> bytes:
-        """Decode, bound and re-encode the logo as PNG.
-
-        Args:
-            data: Uploaded image bytes.
-
-        Returns:
-            PNG bytes, longest side ≤ LOGO_MAX_SIDE.
-
-        Raises:
-            HTTPException: Undecodable image.
-        """
-        try:
-            image = Image.open(io.BytesIO(data))
-            image.load()
-        except (UnidentifiedImageError, OSError) as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid: logo-decode") from exc
-
-        image.thumbnail((self._config.LOGO_MAX_SIDE, self._config.LOGO_MAX_SIDE))
-        buffer = io.BytesIO()
-        image.save(buffer, format="PNG")
-        return buffer.getvalue()
 
     async def _require(self, proposal_id: str) -> Proposal:
         """Fetch a proposal or raise 404.

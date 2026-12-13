@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from app.services.rendering.coupon import CouponRenderer
 from app.services.rendering.invitation import InvitationRenderer
+from app.services.rendering.logo import LogoNormalizer
 from app.services.rendering.pitch import PitchRenderer
 
 
@@ -14,3 +15,4 @@ class ProposalRenderers:
     pitch: PitchRenderer
     coupon: CouponRenderer
     invitation: InvitationRenderer
+    logo: LogoNormalizer

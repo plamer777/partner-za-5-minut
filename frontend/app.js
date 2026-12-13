@@ -806,7 +806,12 @@ const ProposalPage = {
       card.value = null;
       error.value = "";
       try {
-        card.value = await api.get("/proposals/" + props.id);
+        // Создатель передаёт свой ключ — его открытия не считаются
+        // просмотрами адресата.
+        const key = creatorKey();
+        card.value = await api.get(
+          "/proposals/" + props.id + (key ? "?creator_key=" + encodeURIComponent(key) : "")
+        );
       } catch (e) {
         error.value = "Предложение не найдено — возможно, ссылка устарела.";
       }
@@ -960,8 +965,11 @@ const ProposalPage = {
                 </div>
               </div>
             </div>
-            <div class="pdf-preview" v-if="preview">
-              <iframe :src="pdfUrl(preview)" :key="preview + designVer"></iframe>
+            <div class="pdf-modal" v-if="preview" @click.self="preview = null">
+              <div class="pdf-modal-box">
+                <button type="button" class="pdf-close" @click="preview = null" title="Закрыть">✕</button>
+                <iframe :src="pdfUrl(preview)" :key="preview + designVer"></iframe>
+              </div>
             </div>
             <div class="send-contacts" v-if="contactLinks.length">
               <span class="send-hint">Открытые контакты партнёра — отправьте сразу:</span>

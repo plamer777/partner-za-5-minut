@@ -26,6 +26,7 @@ from app.services.nearby_service import NearbyService
 from app.services.proposal_service import ProposalService
 from app.services.rendering.coupon import CouponRenderer
 from app.services.rendering.invitation import InvitationRenderer
+from app.services.rendering.logo import LogoNormalizer
 from app.services.rendering.pitch import PitchRenderer
 from app.services.rendering.qr import QrRenderer
 from app.services.rendering.renderers import ProposalRenderers
@@ -74,6 +75,7 @@ class Container:
             pitch=PitchRenderer(),
             coupon=CouponRenderer(self.settings, QrRenderer()),
             invitation=InvitationRenderer(self.settings, QrRenderer()),
+            logo=LogoNormalizer(),
         )
 
     def _build_geo_chain(self) -> GeoSearchClient:
