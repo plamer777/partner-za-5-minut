@@ -74,6 +74,31 @@ const draft = reactive({
   theme: "choco", font: "sans", frame: "classic",
 });
 
+/* Переживает перезагрузку страницы: черновик и выборы мастера лежат в
+   localStorage, при старте приложения восстанавливаются обратно. */
+const DRAFT_KEY = "pf_wizard_v1";
+try {
+  const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+  if (saved && saved.wizard) {
+    Object.assign(wizard, saved.wizard);
+    Object.assign(draft, saved.draft || {});
+  }
+} catch (e) { /* private mode / битые данные — начинаем с чистого листа */ }
+
+const persistDraft = () => {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      wizard: {
+        fromSlug: wizard.fromSlug, toSlug: wizard.toSlug,
+        mechSlug: wizard.mechSlug, to: wizard.to, mechanic: wizard.mechanic,
+      },
+      draft: JSON.parse(JSON.stringify(draft)),
+    }));
+  } catch (e) { /* private mode */ }
+};
+watch(() => [wizard.fromSlug, wizard.toSlug, wizard.mechSlug], persistDraft);
+watch(draft, persistDraft, { deep: true });
+
 /* Человекочитаемые подписи для сырых OSM-категорий. */
 const CATEGORY_LABELS = {
   cafe: "кафе", restaurant: "ресторан", florist: "цветы", photo: "фотоуслуги",
@@ -349,6 +374,7 @@ const StepOffer = {
     const router = VueRouter.useRouter();
     let debounceTimer = null;
 
+    const sugIndex = ref(-1);
     const fetchSuggestions = async () => {
       const q = draft.address.trim();
       if (q.length < 3 || draft.picked) return;
@@ -357,8 +383,29 @@ const StepOffer = {
         // Ответ пришёл к уже переписанному запросу — не мешать пользователю.
         if (q !== draft.address.trim()) return;
         suggestions.value = data.suggestions;
+        sugIndex.value = -1;
       } catch (e) {
         suggestions.value = [];
+      }
+    };
+
+    /* Стрелки ходят по подсказкам, Enter выбирает подсвеченную,
+       Esc закрывает список. */
+    const onSuggestKeys = (e) => {
+      const list = suggestions.value;
+      if (!list || !list.length) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        sugIndex.value = Math.min(sugIndex.value + 1, list.length - 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        sugIndex.value = Math.max(sugIndex.value - 1, -1);
+      } else if (e.key === "Enter" && sugIndex.value >= 0) {
+        e.preventDefault();
+        pickAddress(list[sugIndex.value]);
+      } else if (e.key === "Escape") {
+        suggestions.value = null;
+        sugIndex.value = -1;
       }
     };
 
@@ -406,6 +453,7 @@ const StepOffer = {
       draft.picked = s;
       draft.address = s.display;
       suggestions.value = null;
+      sugIndex.value = -1;
       await search();
     };
 
@@ -500,7 +548,7 @@ const StepOffer = {
     });
 
     return {
-      draft, suggestions, searching, searchFailed,
+      draft, suggestions, searching, searchFailed, sugIndex, onSuggestKeys,
       logoPreview, error, sending, offerPresets,
       pickAddress, submit, categoryLabel, onLogo, placeContacts, resetPitch,
       THEMES, FONTS, FRAMES,
@@ -521,10 +569,13 @@ const StepOffer = {
         <label>Адрес вашего бизнеса</label>
         <div class="addr-wrap">
           <input type="text" v-model="draft.address" autocomplete="off"
+                 @keydown="onSuggestKeys"
                  placeholder="Начните вводить: Екатеринбург, Ленина 10…" />
           <div class="addr-suggest" v-if="suggestions && !draft.picked">
             <button v-for="(s, i) in suggestions" :key="i" type="button"
-                    class="addr-option" @click="pickAddress(s)">{{ s.display }}</button>
+                    class="addr-option" :class="{ hl: i === sugIndex }"
+                    @mouseenter="sugIndex = i"
+                    @click="pickAddress(s)">{{ s.display }}</button>
             <div class="addr-option muted" v-if="!suggestions.length">Не нашлось — уточните город и улицу</div>
           </div>
         </div>

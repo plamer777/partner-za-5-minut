@@ -179,8 +179,8 @@
       "pitch_template": "Здравствуйте! Я {author}, {from_niche} по соседству. Вашим новым клиентам можно дарить приятный бонус сразу — {offer} в вашем welcome-пакете. Они будут возвращаться к вам и приходить ко мне. Обсудим?",
       "offer_examples": [
         "мини-подарок или скидка 15% в welcome-пакете",
-        "образец продукта в пакете новичка",
-        "флаер с промокодом в welcome-наборе"
+        "пробник продукта в welcome-наборе нового клиента",
+        "промокод на первую услугу в пакете приветствия"
       ]
     },
     {
@@ -248,7 +248,7 @@
       "score": 75,
       "mechanics": [
         "gift-cert",
-        "welcome-pack"
+        "gift-check"
       ]
     },
     {
@@ -278,7 +278,7 @@
       "score": 70,
       "mechanics": [
         "cross-coupons",
-        "bundle"
+        "ref-bonus"
       ]
     },
     {
@@ -418,7 +418,7 @@
       "score": 70,
       "mechanics": [
         "gift-cert",
-        "welcome-pack"
+        "gift-check"
       ]
     },
     {
@@ -477,7 +477,7 @@
       "why": "Родители ждут детей — кофе рядом решает их час",
       "score": 85,
       "mechanics": [
-        "welcome-pack",
+        "gift-check",
         "joint-event"
       ]
     },
@@ -497,8 +497,8 @@
       "why": "Семейные обеды после занятий",
       "score": 75,
       "mechanics": [
-        "welcome-pack",
-        "joint-event"
+        "gift-check",
+        "cross-coupons"
       ]
     },
     {
@@ -578,7 +578,7 @@
       "score": 70,
       "mechanics": [
         "joint-event",
-        "welcome-pack"
+        "cross-coupons"
       ]
     },
     {
