@@ -67,6 +67,7 @@ class ProposalCreate(BaseModel):
     from_business_address: str | None = Field(default=None, max_length=300)
     contacts: list[ContactChannel] = Field(default_factory=list, max_length=5)
     offer_text: str = Field(default="", max_length=200)
+    coupon_text: str | None = Field(default=None, max_length=120)
     pitch_text: str | None = Field(default=None, max_length=1000)
     theme: ProposalTheme = "choco"
     font: ProposalFont = "sans"
@@ -123,6 +124,7 @@ class ProposalOut(BaseModel):
     from_business_address: str | None
     contacts: list[ContactChannel]
     offer_text: str
+    coupon_text: str | None
     pitch_text: str
     theme: str
     font: str

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import weasyprint
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 
 from app.core.settings import Settings
 from app.schemas.proposals import ContactChannel
@@ -33,6 +33,17 @@ class CouponSpec(BaseModel):
     to_business_name: str | None
     contacts: list[ContactChannel] = []
     theme: str = "choco"
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def contact_lines(self) -> list[str]:
+        """Channels as display lines — model_dump flattens channels to
+        dicts, so the template joins these pre-rendered strings.
+
+        Returns:
+            Display strings like "+7…", "Telegram: @nick".
+        """
+        return [c.display for c in self.contacts]
     font: str = "sans"
     frame: str = "classic"
 

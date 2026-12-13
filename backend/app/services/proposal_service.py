@@ -92,6 +92,7 @@ class ProposalService:
                 from_business_address=body.from_business_address,
                 contact_channels=[c.model_dump() for c in body.contacts],
                 offer_text=body.offer_text,
+                coupon_text=body.coupon_text,
                 pitch_text=pitch_text,
                 theme=body.theme,
                 font=body.font,
@@ -212,9 +213,7 @@ class ProposalService:
             HTTPException: No proposal with that id.
             HTTPException: Bad type, oversized or undecodable image.
         """
-        proposal = await self._proposal_repo.get_by_id(proposal_id)
-        if proposal is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: proposal {proposal_id}")
+        proposal = await self._require(proposal_id)
 
         if content_type not in self._config.LOGO_ALLOWED_TYPES:
             raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "invalid: logo-type")
@@ -243,8 +242,8 @@ class ProposalService:
         Raises:
             HTTPException: No proposal or no logo attached.
         """
-        proposal = await self._proposal_repo.get_by_id(proposal_id)
-        if proposal is None or proposal.logo_key is None:
+        proposal = await self._require(proposal_id)
+        if proposal.logo_key is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"not found: logo {proposal_id}")
         try:
             return await self._storage.get(proposal.logo_key)
@@ -287,7 +286,14 @@ class ProposalService:
         """
         proposal, from_niche, _, mechanic = await self._load(proposal_id)
         from_label = proposal.from_business_name or from_niche.name
-        offer = proposal.offer_text.strip() or mechanic.default_offer
+        # The coupon speaks to the partner's client: dedicated client
+        # wording first, then the mechanic's client preset — never the
+        # partner-facing offer with its mechanic jargon.
+        offer = (
+            (proposal.coupon_text or "").strip()
+            or (mechanic.client_offer_examples or [""])[0]
+            or mechanic.default_offer
+        )
         offer = offer[:1].upper() + offer[1:] if offer else offer
 
         # The coupon is the client-facing artifact: issuer identity, the
@@ -577,6 +583,7 @@ class ProposalService:
                 ContactChannel(**c) for c in proposal.contact_channels or []
             ],
             offer_text=proposal.offer_text,
+            coupon_text=proposal.coupon_text,
             pitch_text=proposal.pitch_text,
             theme=proposal.theme,
             font=proposal.font,

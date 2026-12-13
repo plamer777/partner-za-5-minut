@@ -92,6 +92,7 @@ class CatalogSeeder:
                 how_it_works=row["how_it_works"],
                 default_offer=row["default_offer"],
                 offer_examples=row.get("offer_examples", []),
+                client_offer_examples=row.get("client_offer_examples", []),
             )
             self._session.add(mechanic)
             mechanic_by_slug[mechanic.slug] = mechanic

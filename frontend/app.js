@@ -82,7 +82,7 @@ const wizard = { fromSlug: null, toSlug: null, mechSlug: null, to: null, mechani
    только когда пользователь меняет выбор выше по воронке. */
 const draft = reactive({
   address: "", picked: null, places: null, resolved: "", selected: null,
-  offer: "", author: "", fromBusiness: "",
+  offer: "", couponText: "", author: "", fromBusiness: "",
   contacts: [{ type: "phone", value: "" }],
   pitch: "", pitchCustom: false,
   theme: "choco", font: "sans", frame: "classic",
@@ -552,6 +552,7 @@ const StepOffer = {
           from_business_address: draft.picked ? draft.picked.display : null,
           contacts: payloadContacts(),
           offer_text: draft.offer,
+          coupon_text: draft.couponText.trim() || null,
           pitch_text: draft.pitch.trim() || null,
           theme: draft.theme,
           font: draft.font,
@@ -578,10 +579,16 @@ const StepOffer = {
       if (m && m.offer_examples && m.offer_examples.length) return m.offer_examples;
       return m && m.default_offer ? [m.default_offer] : [];
     });
+    /* Клиентские формулировки — отдельные: на купоне не должно быть
+       жаргона механики («в welcome-пакете» клиенту ни о чём не говорит). */
+    const clientPresets = computed(() => {
+      const m = wizard.mechanic;
+      return (m && m.client_offer_examples) || [];
+    });
 
     return {
       draft, suggestions, searching, searchFailed, sugIndex, onSuggestKeys,
-      logoPreview, error, sending, offerPresets,
+      logoPreview, error, sending, offerPresets, clientPresets,
       pickAddress, submit, categoryLabel, onLogo, placeContacts, resetPitch,
       THEMES, FONTS, FRAMES, CONTACT_TYPES,
     };
@@ -652,6 +659,18 @@ const StepOffer = {
                   @click="draft.offer = p">{{ p }}</button>
         </div>
         <textarea v-model="draft.offer" placeholder="Или напишите свой вариант — цифры замените под себя"></textarea>
+      </div>
+
+      <div class="form-block">
+        <label>Текст на купоне для клиента</label>
+        <div class="pill-row" style="margin-bottom:10px" v-if="clientPresets.length">
+          <button v-for="p in clientPresets" :key="p" type="button"
+                  class="opt-pill" :class="{ sel: draft.couponText === p }"
+                  @click="draft.couponText = p">{{ p }}</button>
+        </div>
+        <input type="text" v-model="draft.couponText"
+               placeholder="Короткая выгода для клиента: «Скидка 15%», «Welcome drink»" />
+        <div class="field-hint">Печатается на купоне — без внутренних терминов вроде «welcome-пакет».</div>
       </div>
 
       <div class="form-block">

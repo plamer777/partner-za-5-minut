@@ -105,6 +105,7 @@ class CatalogService:
                 how_it_works=m.how_it_works,
                 default_offer=m.default_offer,
                 offer_examples=m.offer_examples,
+                client_offer_examples=m.client_offer_examples,
             )
             for m in mechanics
         ]

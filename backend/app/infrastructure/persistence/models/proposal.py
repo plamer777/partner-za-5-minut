@@ -27,6 +27,9 @@ class Proposal(SQLModel, table=True):
         default_factory=list, sa_column=Column(JSONB, nullable=False)
     )
     offer_text: str = ""
+    # Client-facing coupon wording; partner-facing offer_text stays for
+    # the pitch — a coupon must not carry mechanic jargon.
+    coupon_text: str | None = None
     pitch_text: str = ""
     theme: str = "choco"
     font: str = "sans"

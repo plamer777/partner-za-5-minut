@@ -37,3 +37,4 @@ class MechanicOut(BaseModel):
     how_it_works: str
     default_offer: str
     offer_examples: list[str] = []
+    client_offer_examples: list[str] = []

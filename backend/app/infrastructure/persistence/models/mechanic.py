@@ -14,8 +14,14 @@ class Mechanic(SQLModel, table=True):
     description: str
     how_it_works: str = ""
     default_offer: str = ""
-    # Offer wording variants shown as one-tap presets in the wizard.
+    # Offer wording variants shown as one-tap presets in the wizard —
+    # partner-facing: they may reference the mechanic itself.
     offer_examples: list[str] = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=False)
+    )
+    # Client-facing coupon wording — plain benefit, no mechanic jargon
+    # ("в welcome-пакете" means nothing to the partner's client).
+    client_offer_examples: list[str] = Field(
         default_factory=list, sa_column=Column(JSONB, nullable=False)
     )
 
