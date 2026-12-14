@@ -1,19 +1,57 @@
 # One-click deploy blueprint for Render (free tier).
-# Postgres free plan + Docker web service; migrations run at service start.
+# Free Postgres + free Key Value (Redis-compatible) + one Docker web
+# service running app + Celery worker + beat inside a single container
+# (backend/start.sh). Migrations and seeders run at service start.
+#
+# Secret env vars (sync: false) are filled in the Render dashboard once:
+#   GEOAPIFY_API_KEY - geoapify.com key
+#   S3_*             - Backblaze B2 (endpoint like
+#                      https://s3.us-west-004.backblazeb2.com, key id,
+#                      application key, bucket, region e.g. us-west-004)
+#   TELEGRAM_*       - optional; when a live bot exists, fill and the
+#                      notifier starts pushing events
+#
+# PUBLIC_BASE_URL is picked up automatically from RENDER_EXTERNAL_URL.
 services:
   - type: web
     name: partner-za-5-minut
     runtime: docker
     plan: free
     healthCheckPath: /api/health
-    startCommand: alembic upgrade head && python main.py
+    startCommand: ./start.sh
     envVars:
       - key: DATABASE_URL
         fromDatabase:
           name: partnerfinder-db
           property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: partnerfinder-kv
+          property: connectionString
       - key: APP_ENV
         value: production
+      - key: GEOAPIFY_API_KEY
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
+
+  - type: keyvalue
+    name: partnerfinder-kv
+    plan: free
+    ipAllowList: []
 
 databases:
   - name: partnerfinder-db

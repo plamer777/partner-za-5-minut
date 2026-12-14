@@ -159,7 +159,10 @@ class Settings(BaseSettings):
     # External URL baked into QR codes and share links. The request's own
     # base URL resolves to localhost on a dev machine — a phone scanning
     # the QR cannot reach it, so deployments set the public origin here.
-    PUBLIC_BASE_URL: str | None = None
+    PUBLIC_BASE_URL: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("PUBLIC_BASE_URL", "RENDER_EXTERNAL_URL"),
+    )
 
     # OpenStreetMap: Nominatim and Overpass are rate-limited public APIs,
     # so every response is cached in Redis.
@@ -234,10 +237,13 @@ class Settings(BaseSettings):
     TELEGRAM_STARTUP_RETRY_DELAY_SECONDS: float = 5.0
 
     # MinIO/S3 for proposal logos. Dev defaults match docker-compose.
+    # S3_REGION matters for hosted S3 (B2/R2 sign requests per-region);
+    # MinIO ignores it.
     S3_ENDPOINT: str = "http://localhost:9000"
     S3_ACCESS_KEY: str = "minioadmin"
     S3_SECRET_KEY: str = "minioadmin"  # noqa: S105 — dev default matching compose  # noqa: S106
     S3_BUCKET: str = "proposal-assets"
+    S3_REGION: str = "us-east-1"
     S3_CONNECT_TIMEOUT: float = 5.0
 
     # Logo upload limits; coupon PDF uses bundled DejaVu fonts (Cyrillic).

@@ -37,6 +37,7 @@ COPY --from=deps /app/.venv /app/.venv
 COPY backend/app ./app
 COPY backend/migrations ./migrations
 COPY backend/alembic.ini backend/main.py ./
+COPY --chmod=0755 backend/start.sh ./start.sh
 COPY frontend ./frontend
 
 USER appuser

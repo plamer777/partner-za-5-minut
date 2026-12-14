@@ -38,7 +38,7 @@ class MinioStorage(ObjectStorage):
             access_key=config.S3_ACCESS_KEY,
             secret_key=config.S3_SECRET_KEY,
             secure=parsed.scheme == "https",
-            region="us-east-1",
+            region=config.S3_REGION,
         )
 
     async def ensure_bucket(self) -> None:
