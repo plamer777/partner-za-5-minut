@@ -215,7 +215,7 @@ const StepNiches = {
       if (wizard.fromSlug && wizard.fromSlug !== n.slug) {
         wizard.to = null; wizard.mechanic = null;
         wizard.toSlug = null; wizard.mechSlug = null;
-        draft.offer = ""; draft.places = null; draft.selected = null;
+        draft.offer = ""; draft.couponText = ""; draft.places = null; draft.selected = null;
       }
       wizard.fromSlug = n.slug;
     };
@@ -277,7 +277,7 @@ const StepPartners = {
       if (wizard.toSlug && wizard.toSlug !== p.slug) {
         wizard.mechSlug = null; wizard.mechanic = null;
         draft.places = null; draft.selected = null; draft.resolved = "";
-        draft.offer = "";
+        draft.offer = ""; draft.couponText = "";
       }
       wizard.toSlug = p.slug; wizard.to = p;
     };
@@ -352,6 +352,9 @@ const StepMechanics = {
         if (!draft.offer || (prev && draft.offer === prev.default_offer)) {
           draft.offer = m.default_offer;
         }
+        if (!draft.couponText || (prev && draft.couponText === defaultCoupon(prev))) {
+          draft.couponText = defaultCoupon(m);
+        }
       }
       wizard.mechanic = m; wizard.mechSlug = m.slug;
     };
@@ -379,6 +382,14 @@ const StepMechanics = {
 };
 
 /* ---------- Шаг 4: адресат и оффер ---------- */
+/* Купон по умолчанию зеркалит серверный фолбэк рендера:
+   coupon первого парного пресета, иначе сам дефолтный оффер. */
+function defaultCoupon(m) {
+  if (!m) return "";
+  const presets = m.offer_presets && m.offer_presets.length ? m.offer_presets : [];
+  return (presets[0] && presets[0].coupon) || m.default_offer || "";
+}
+
 /* Контактные каналы из OSM-тегов → словарь для предложения. */
 function placeContacts(p) {
   if (!p) return null;
@@ -396,6 +407,7 @@ const StepOffer = {
   setup(props) {
     wizard.fromSlug = props.from; wizard.toSlug = props.to; wizard.mechSlug = props.mech;
     if (!draft.offer && wizard.mechanic) draft.offer = wizard.mechanic.default_offer;
+    if (!draft.couponText && wizard.mechanic) draft.couponText = defaultCoupon(wizard.mechanic);
     const suggestions = ref(null);
     const searching = ref(false);
     const logoFile = ref(null);
@@ -583,6 +595,7 @@ const StepOffer = {
     const pickPreset = (p) => {
       draft.offer = p.offer;
       if (p.coupon) draft.couponText = p.coupon;
+      else if (!draft.couponText) draft.couponText = defaultCoupon(wizard.mechanic);
     };
 
     return {
