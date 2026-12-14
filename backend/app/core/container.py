@@ -1,7 +1,6 @@
 """Composition root: the single place where app objects are created."""
 
 import redis.asyncio as redis
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.log_filters import install_secret_redaction
@@ -11,6 +10,7 @@ from app.infrastructure.geo.chain_client import GeoClientChain
 from app.infrastructure.geo.client import GeoSearchClient
 from app.infrastructure.geo.geoapify_client import GeoapifyClient
 from app.infrastructure.geo.osm_client import OsmClient
+from app.infrastructure.persistence.factory import PersistenceFactory
 from app.infrastructure.persistence.repositories import (
     CatalogRepository,
     ColocationRepository,
@@ -61,13 +61,7 @@ class Container:
         """
         self.settings = config or settings
         install_secret_redaction()
-        self.engine = create_async_engine(
-            self.settings.database_url,
-            pool_pre_ping=self.settings.DB_POOL_PRE_PING,
-        )
-        self._session_factory = async_sessionmaker(
-            self.engine, class_=AsyncSession, expire_on_commit=False
-        )
+        self._persistence = PersistenceFactory(self.settings)
         self.geo_client: GeoSearchClient = geo_client or self._build_geo_chain()
         self.storage: ObjectStorage = storage or MinioStorage(self.settings)
         if cache is not None:
@@ -115,7 +109,7 @@ class Container:
         Returns:
             New async session (async context manager).
         """
-        return self._session_factory()
+        return self._persistence.sessions()
 
     def catalog_service(self, session: AsyncSession) -> CatalogService:
         """Build CatalogService for the session.
@@ -224,4 +218,4 @@ class Container:
         await self.storage.aclose()
         await self.cache.aclose()
         await self.telegram_sender.aclose()
-        await self.engine.dispose()
+        await self._persistence.close()

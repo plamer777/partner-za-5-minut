@@ -15,9 +15,10 @@ import pytest_asyncio
 from alembic import command
 from alembic.config import Config
 from app.core.settings import Settings, settings
+from app.infrastructure.persistence.factory import PersistenceFactory
 from app.infrastructure.persistence.seeding import CatalogSeeder
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 from testcontainers.postgres import PostgresContainer
 
@@ -98,9 +99,9 @@ async def test_engine(migrated_test_settings: Settings) -> AsyncIterator[AsyncEn
     Yields:
         `AsyncEngine` bound to the migrated test database.
     """
-    engine = create_async_engine(migrated_test_settings.database_url)
-    yield engine
-    await engine.dispose()
+    persistence = PersistenceFactory(migrated_test_settings)
+    yield persistence.engine
+    await persistence.close()
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")

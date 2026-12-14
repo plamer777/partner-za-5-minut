@@ -50,7 +50,11 @@ uv run quality-gate all                # полный прогон перед з
   `backend/app/services/rendering` — слой рендеринга под use cases:
   файл на рендерер (`pitch`, `qr`, `coupon` — Jinja HTML → WeasyPrint)
   + `templates/`; рендереры оркестрируются сервисами, а не сами сервисы
-- `backend/app/infrastructure/persistence` — `models/` (файл на сущность
+- `backend/app/infrastructure/persistence` — `factory.py`
+  (`PersistenceFactory` — единственное место создания engine/sessions:
+  ленивые `engine`/`sessions`, `get_session()`, `close()`; используется
+  `Container`, `BotContainer` и тестовыми фикстурами),
+  `models/` (файл на сущность
   + `base.py`), `repositories/` (файл на репозиторий), `seeding.py` +
   `catalog.json` (база знаний: ниши, синергии, механики),
   `stats_seeding.py` + `stats.json` (измеренные проценты связок —

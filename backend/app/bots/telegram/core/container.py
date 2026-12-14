@@ -3,11 +3,9 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel.ext.asyncio.session import AsyncSession
-
 from app.core.log_filters import install_secret_redaction
 from app.core.settings import Settings
+from app.infrastructure.persistence.factory import PersistenceFactory
 from app.infrastructure.persistence.repositories.tracking import (
     TrackingRepository,
 )
@@ -26,12 +24,7 @@ class BotContainer:
         """
         self.settings = config
         install_secret_redaction()
-        self.engine = create_async_engine(
-            config.database_url, pool_pre_ping=config.DB_POOL_PRE_PING
-        )
-        self._session_factory = async_sessionmaker(
-            self.engine, class_=AsyncSession, expire_on_commit=False
-        )
+        self._persistence = PersistenceFactory(config)
         self.links = LinkResolver(
             config.PUBLIC_BASE_URL, config.TELEGRAM_BOT_USERNAME
         )
@@ -48,9 +41,9 @@ class BotContainer:
         Yields:
             Ready TrackingService.
         """
-        async with self._session_factory() as session:
+        async with self._persistence.get_session() as session:
             yield TrackingService(TrackingRepository(session))
 
     async def aclose(self) -> None:
         """Dispose the engine."""
-        await self.engine.dispose()
+        await self._persistence.close()
