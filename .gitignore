@@ -17,6 +17,7 @@ __pycache__/
 /.quality-gate/reports/
 /.quality-gate/cache/
 /.quality-gate/tmp/
+quality-gate.toml
 
 # IDE
 .idea/
@@ -32,3 +33,5 @@ htmlcov/
 .playwright-mcp/
 .complexipy_cache/
 bot-assets/
+
+AGENTS.md
