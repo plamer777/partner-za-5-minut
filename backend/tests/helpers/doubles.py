@@ -238,6 +238,7 @@ class FakeTelegramSender(TelegramSender):
         """Start with an empty outbox — no HTTP client is needed."""
         self.sent: list[tuple[int, str]] = []
         self.fail = False
+        self.verified = True
         self.closed = False
 
     async def send(self, chat_id: int, text: str) -> None:
@@ -253,6 +254,14 @@ class FakeTelegramSender(TelegramSender):
         if self.fail:
             raise TelegramSendError(chat_id, RuntimeError("api down"))
         self.sent.append((chat_id, text))
+
+    async def verify(self) -> bool:
+        """Answer the startup probe with the scripted flag.
+
+        Returns:
+            Scripted reachability — True unless a test fails the bot.
+        """
+        return self.verified
 
     async def aclose(self) -> None:
         """Record that the sender was closed."""

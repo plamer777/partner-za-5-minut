@@ -49,6 +49,14 @@ class LinkResolver:
             return None
         return f"https://t.me/{self._bot_username}?start=trk_{track_code}"
 
+    def disable_bot(self) -> None:
+        """Drop the bot handle so bot_link resolves to None.
+
+        Called when the configured token failed verification — a dead
+        bot must not advertise subscribe links.
+        """
+        self._bot_username = ""
+
     def base(self, request_base: str) -> str:
         """Resolve the public origin baked into QR/share links.
 

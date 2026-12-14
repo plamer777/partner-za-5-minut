@@ -1,5 +1,7 @@
 """Composition root: the single place where app objects are created."""
 
+import logging
+
 import redis.asyncio as redis
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -38,6 +40,8 @@ from app.services.rendering.pitch import PitchRenderer
 from app.services.rendering.qr import QrRenderer
 from app.services.rendering.renderers import ProposalRenderers
 from app.services.resolvers.link_resolver import LinkResolver
+
+logger = logging.getLogger(__name__)
 
 
 class Container:
@@ -208,9 +212,16 @@ class Container:
             await self.stats_seeder(session).seed_if_empty()
 
     async def init(self) -> None:
-        """Seed initial data and ensure the asset bucket exists."""
+        """Seed initial data, ensure the bucket, probe the bot token.
+
+        A missing or rejected token disables bot links instead of
+        advertising a dead bot on every proposal card.
+        """
         await self.storage.ensure_bucket()
         await self.seed()
+        if not await self.telegram_sender.verify():
+            self.renderers.links.disable_bot()
+            logger.warning("telegram bot unavailable — bot links disabled")
 
     async def aclose(self) -> None:
         """Release external clients and the engine."""

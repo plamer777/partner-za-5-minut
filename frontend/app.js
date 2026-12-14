@@ -986,7 +986,7 @@ const ProposalPage = {
               <a v-for="c in contactLinks" :key="c.href" class="contact-chip"
                  :href="c.href" target="_blank" rel="noopener">{{ c.label }}</a>
             </div>
-            <div class="tg-block" v-if="card.track_code">
+            <div class="tg-block" v-if="card.bot_url">
               <div class="tg-title">Telegram-уведомления</div>
               <p class="tg-hint">Узнавайте первым, когда партнёр откроет карточку или ответит.</p>
               <a v-if="card.bot_url" class="btn" :href="card.bot_url" target="_blank" rel="noopener">Подключить в Telegram</a>

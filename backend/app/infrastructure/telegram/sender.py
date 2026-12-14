@@ -23,11 +23,12 @@ class TelegramSender:
         """
         self._config = config
         token = config.TELEGRAM_BOT_TOKEN
-        self._send_url = (
-            f"{config.TELEGRAM_API_BASE}/bot{token.get_secret_value()}/sendMessage"
+        self._base_url = (
+            f"{config.TELEGRAM_API_BASE}/bot{token.get_secret_value()}"
             if token is not None
             else None
         )
+        self._send_url = f"{self._base_url}/sendMessage" if self._base_url else None
         self._http = http_client or httpx.AsyncClient(
             timeout=httpx.Timeout(config.TELEGRAM_SEND_TIMEOUT_SECONDS, connect=10.0)
         )
@@ -57,6 +58,22 @@ class TelegramSender:
             resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise TelegramSendError(chat_id, exc) from exc
+
+    async def verify(self) -> bool:
+        """Probe the configured token once via getMe.
+
+        Returns:
+            True when the Bot API answers getMe with ok=true; False
+            without a token or on any rejection/network error — callers
+            degrade to "bot unavailable" instead of breaking startup.
+        """
+        if self._base_url is None:
+            return False
+        try:
+            resp = await self._http.get(f"{self._base_url}/getMe")
+        except httpx.HTTPError:
+            return False
+        return resp.is_success and resp.json().get("ok") is True
 
     async def aclose(self) -> None:
         """Close the HTTP client."""
