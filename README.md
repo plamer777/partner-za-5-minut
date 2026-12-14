@@ -136,7 +136,8 @@ uv run quality-gate all       # ruff, pylint, pyright, import-linter,
                               # semgrep, complexipy и др.
 ```
 
-Тестовая матрица и план: `docs/PLAN.md`, конвенции: `AGENTS.md`.
+Тестовая БД поднимается одноразовым `postgres` в testcontainers —
+dev-база из тестов недостижима.
 
 ## Деплой (Render, free tier)
 

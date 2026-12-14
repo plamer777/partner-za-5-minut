@@ -35,3 +35,7 @@ htmlcov/
 bot-assets/
 
 AGENTS.md
+
+# Docs stay local; only README screenshots ship
+docs/*
+!docs/screenshots/
