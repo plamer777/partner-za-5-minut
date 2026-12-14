@@ -30,6 +30,14 @@ dev = [
     "respx>=0.23.1",
     "testcontainers[postgres]>=4.15.0",
 ]
+# Без codex-quality-checker — path-зависимость недоступна в docker-контексте;
+# группа нужна test-стадии Dockerfile (uv sync --no-dev --group test).
+test = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.0",
+    "respx>=0.23.1",
+    "testcontainers[postgres]>=4.15.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]

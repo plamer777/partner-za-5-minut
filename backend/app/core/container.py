@@ -22,6 +22,7 @@ from app.infrastructure.persistence.repositories.proposal_repos import (
     ProposalRepos,
 )
 from app.infrastructure.persistence.seeding import CatalogSeeder
+from app.infrastructure.persistence.stats_seeding import StatsSeeder
 from app.infrastructure.storage.client import ObjectStorage
 from app.infrastructure.storage.minio_storage import MinioStorage
 from app.infrastructure.telegram.sender import TelegramSender
@@ -195,11 +196,27 @@ class Container:
         """
         return CatalogSeeder(session)
 
-    async def init(self) -> None:
-        """Seed the catalog and ensure the asset bucket exists."""
-        await self.storage.ensure_bucket()
+    def stats_seeder(self, session: AsyncSession) -> StatsSeeder:
+        """Build the co-location stats seeder for the session.
+
+        Args:
+            session: Open session.
+
+        Returns:
+            Ready stats seeder.
+        """
+        return StatsSeeder(session)
+
+    async def seed(self) -> None:
+        """Seed initial data: catalog + measured co-location stats."""
         async with self.open_session() as session:
             await self.catalog_seeder(session).seed_if_empty()
+            await self.stats_seeder(session).seed_if_empty()
+
+    async def init(self) -> None:
+        """Seed initial data and ensure the asset bucket exists."""
+        await self.storage.ensure_bucket()
+        await self.seed()
 
     async def aclose(self) -> None:
         """Release external clients and the engine."""

@@ -16,7 +16,9 @@ docker compose up -d db       # PostgreSQL 16
 cp .env.example .env          # дефолты рабочие, править не обязательно
 cd backend && uv run alembic upgrade head   # миграции
 cd backend && uv run python main.py         # входная точка backend/main.py
-# или всё целиком: docker compose up -d --build (db + migrate + app)
+# или всё целиком: docker compose up -d --build
+#   цепочка: db → migrate → seed (каталог + статистика) → test (pytest
+#   в контейнере, гейтит app) → app/worker/beat
 ```
 
 Фронтенд — статика (`frontend/`), отдаётся FastAPI с `/`: Vue 3 через CDN,
@@ -50,7 +52,10 @@ uv run quality-gate all                # полный прогон перед з
   + `templates/`; рендереры оркестрируются сервисами, а не сами сервисы
 - `backend/app/infrastructure/persistence` — `models/` (файл на сущность
   + `base.py`), `repositories/` (файл на репозиторий), `seeding.py` +
-  `catalog.json` (база знаний: ниши, синергии, механики)
+  `catalog.json` (база знаний: ниши, синергии, механики),
+  `stats_seeding.py` + `stats.json` (измеренные проценты связок —
+  `niche_colocations`, ~84 строки; сырые `niche_pois` не сидятся —
+  регенерируемый кэш, beat-таск дозальёт)
 - `backend/app/infrastructure/geo` — `GeoSearchClient` (ABC) +
   `GeoapifyClient` (основной при заданном GEOAPIFY_API_KEY) + `OsmClient`
   + `GeoClientChain` (ordered failover; собирается в Container)

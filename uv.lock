@@ -2145,6 +2145,12 @@ dev = [
     { name = "respx" },
     { name = "testcontainers" },
 ]
+test = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "respx" },
+    { name = "testcontainers" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -2169,6 +2175,12 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "codex-quality-checker", extras = ["all"], directory = "../Codex-Quality-Checker" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "pytest-asyncio", specifier = ">=1.4.0" },
+    { name = "respx", specifier = ">=0.23.1" },
+    { name = "testcontainers", extras = ["postgres"], specifier = ">=4.15.0" },
+]
+test = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "respx", specifier = ">=0.23.1" },

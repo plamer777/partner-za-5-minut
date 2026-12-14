@@ -1,0 +1,758 @@
+[
+  {
+    "from_slug": "auto",
+    "to_slug": "barbershop",
+    "city": "ekb",
+    "total": 631,
+    "near": 148,
+    "pct": 23,
+    "measured_at": "2026-12-14T06:17:29.493594+00:00"
+  },
+  {
+    "from_slug": "auto",
+    "to_slug": "barbershop",
+    "city": "moscow",
+    "total": 3469,
+    "near": 1297,
+    "pct": 37,
+    "measured_at": "2026-12-14T05:36:03.686236+00:00"
+  },
+  {
+    "from_slug": "auto",
+    "to_slug": "coffee",
+    "city": "ekb",
+    "total": 631,
+    "near": 233,
+    "pct": 37,
+    "measured_at": "2026-12-14T06:17:41.27507+00:00"
+  },
+  {
+    "from_slug": "auto",
+    "to_slug": "coffee",
+    "city": "moscow",
+    "total": 3469,
+    "near": 2091,
+    "pct": 60,
+    "measured_at": "2026-12-14T05:40:33.499527+00:00"
+  },
+  {
+    "from_slug": "barbershop",
+    "to_slug": "auto",
+    "city": "ekb",
+    "total": 326,
+    "near": 139,
+    "pct": 43,
+    "measured_at": "2026-12-14T05:46:59.94062+00:00"
+  },
+  {
+    "from_slug": "barbershop",
+    "to_slug": "auto",
+    "city": "moscow",
+    "total": 2578,
+    "near": 1101,
+    "pct": 43,
+    "measured_at": "2026-12-14T04:53:41.045998+00:00"
+  },
+  {
+    "from_slug": "barbershop",
+    "to_slug": "clothes",
+    "city": "ekb",
+    "total": 326,
+    "near": 239,
+    "pct": 73,
+    "measured_at": "2026-12-14T05:47:17.060164+00:00"
+  },
+  {
+    "from_slug": "barbershop",
+    "to_slug": "clothes",
+    "city": "moscow",
+    "total": 2578,
+    "near": 1409,
+    "pct": 55,
+    "measured_at": "2026-12-14T04:55:22.935211+00:00"
+  },
+  {
+    "from_slug": "barbershop",
+    "to_slug": "coffee",
+    "city": "ekb",
+    "total": 326,
+    "near": 229,
+    "pct": 70,
+    "measured_at": "2026-12-14T05:46:48.267287+00:00"
+  },
+  {
+    "from_slug": "barbershop",
+    "to_slug": "coffee",
+    "city": "moscow",
+    "total": 2578,
+    "near": 1936,
+    "pct": 75,
+    "measured_at": "2026-12-14T04:53:25.78765+00:00"
+  },
+  {
+    "from_slug": "cafe",
+    "to_slug": "flowers",
+    "city": "ekb",
+    "total": 877,
+    "near": 481,
+    "pct": 55,
+    "measured_at": "2026-12-14T05:50:14.38966+00:00"
+  },
+  {
+    "from_slug": "cafe",
+    "to_slug": "flowers",
+    "city": "moscow",
+    "total": 8884,
+    "near": 6153,
+    "pct": 69,
+    "measured_at": "2026-12-14T04:58:39.02833+00:00"
+  },
+  {
+    "from_slug": "cafe",
+    "to_slug": "kids",
+    "city": "ekb",
+    "total": 877,
+    "near": 517,
+    "pct": 59,
+    "measured_at": "2026-12-14T05:51:21.758833+00:00"
+  },
+  {
+    "from_slug": "cafe",
+    "to_slug": "kids",
+    "city": "moscow",
+    "total": 8884,
+    "near": 6006,
+    "pct": 68,
+    "measured_at": "2026-12-14T04:59:03.09846+00:00"
+  },
+  {
+    "from_slug": "cafe",
+    "to_slug": "photo",
+    "city": "ekb",
+    "total": 877,
+    "near": 107,
+    "pct": 12,
+    "measured_at": "2026-12-14T05:51:37.944038+00:00"
+  },
+  {
+    "from_slug": "cafe",
+    "to_slug": "photo",
+    "city": "moscow",
+    "total": 8884,
+    "near": 2608,
+    "pct": 29,
+    "measured_at": "2026-12-14T05:06:24.858303+00:00"
+  },
+  {
+    "from_slug": "clothes",
+    "to_slug": "fitness",
+    "city": "ekb",
+    "total": 549,
+    "near": 256,
+    "pct": 47,
+    "measured_at": "2026-12-14T06:08:49.817752+00:00"
+  },
+  {
+    "from_slug": "clothes",
+    "to_slug": "fitness",
+    "city": "moscow",
+    "total": 3605,
+    "near": 1771,
+    "pct": 49,
+    "measured_at": "2026-12-14T05:30:18.393908+00:00"
+  },
+  {
+    "from_slug": "clothes",
+    "to_slug": "salon",
+    "city": "ekb",
+    "total": 549,
+    "near": 448,
+    "pct": 82,
+    "measured_at": "2026-12-14T06:08:38.959917+00:00"
+  },
+  {
+    "from_slug": "clothes",
+    "to_slug": "salon",
+    "city": "moscow",
+    "total": 3605,
+    "near": 3170,
+    "pct": 88,
+    "measured_at": "2026-12-14T05:30:02.024635+00:00"
+  },
+  {
+    "from_slug": "coffee",
+    "to_slug": "flowers",
+    "city": "ekb",
+    "total": 585,
+    "near": 311,
+    "pct": 53,
+    "measured_at": "2026-12-14T05:48:35.470515+00:00"
+  },
+  {
+    "from_slug": "coffee",
+    "to_slug": "flowers",
+    "city": "moscow",
+    "total": 5946,
+    "near": 4085,
+    "pct": 69,
+    "measured_at": "2026-12-14T04:56:28.782585+00:00"
+  },
+  {
+    "from_slug": "coffee",
+    "to_slug": "kids",
+    "city": "ekb",
+    "total": 585,
+    "near": 329,
+    "pct": 56,
+    "measured_at": "2026-12-14T05:49:35.889103+00:00"
+  },
+  {
+    "from_slug": "coffee",
+    "to_slug": "kids",
+    "city": "moscow",
+    "total": 5946,
+    "near": 4016,
+    "pct": 68,
+    "measured_at": "2026-12-14T04:56:45.555481+00:00"
+  },
+  {
+    "from_slug": "coffee",
+    "to_slug": "salon",
+    "city": "ekb",
+    "total": 585,
+    "near": 432,
+    "pct": 74,
+    "measured_at": "2026-12-14T05:48:25.025158+00:00"
+  },
+  {
+    "from_slug": "coffee",
+    "to_slug": "salon",
+    "city": "moscow",
+    "total": 5946,
+    "near": 4928,
+    "pct": 83,
+    "measured_at": "2026-12-14T04:56:18.026784+00:00"
+  },
+  {
+    "from_slug": "coffee",
+    "to_slug": "yoga",
+    "city": "ekb",
+    "total": 585,
+    "near": 185,
+    "pct": 32,
+    "measured_at": "2026-12-14T05:49:48.392607+00:00"
+  },
+  {
+    "from_slug": "coffee",
+    "to_slug": "yoga",
+    "city": "moscow",
+    "total": 5946,
+    "near": 2543,
+    "pct": 43,
+    "measured_at": "2026-12-14T04:57:03.485945+00:00"
+  },
+  {
+    "from_slug": "cosmetology",
+    "to_slug": "dental",
+    "city": "ekb",
+    "total": 252,
+    "near": 159,
+    "pct": 63,
+    "measured_at": "2026-12-14T05:59:43.712621+00:00"
+  },
+  {
+    "from_slug": "cosmetology",
+    "to_slug": "dental",
+    "city": "moscow",
+    "total": 3993,
+    "near": 2956,
+    "pct": 74,
+    "measured_at": "2026-12-14T05:17:06.502158+00:00"
+  },
+  {
+    "from_slug": "cosmetology",
+    "to_slug": "salon",
+    "city": "ekb",
+    "total": 252,
+    "near": 252,
+    "pct": 100,
+    "measured_at": "2026-12-14T05:59:22.237331+00:00"
+  },
+  {
+    "from_slug": "cosmetology",
+    "to_slug": "salon",
+    "city": "moscow",
+    "total": 3993,
+    "near": 3993,
+    "pct": 100,
+    "measured_at": "2026-12-14T05:14:45.088497+00:00"
+  },
+  {
+    "from_slug": "cosmetology",
+    "to_slug": "spa",
+    "city": "ekb",
+    "total": 252,
+    "near": 41,
+    "pct": 16,
+    "measured_at": "2026-12-14T05:59:33.979515+00:00"
+  },
+  {
+    "from_slug": "cosmetology",
+    "to_slug": "spa",
+    "city": "moscow",
+    "total": 3993,
+    "near": 1220,
+    "pct": 31,
+    "measured_at": "2026-12-14T05:16:19.114168+00:00"
+  },
+  {
+    "from_slug": "dental",
+    "to_slug": "cosmetology",
+    "city": "ekb",
+    "total": 180,
+    "near": 120,
+    "pct": 67,
+    "measured_at": "2026-12-14T06:00:29.785812+00:00"
+  },
+  {
+    "from_slug": "dental",
+    "to_slug": "cosmetology",
+    "city": "moscow",
+    "total": 1720,
+    "near": 1458,
+    "pct": 85,
+    "measured_at": "2026-12-14T05:25:36.686925+00:00"
+  },
+  {
+    "from_slug": "dental",
+    "to_slug": "kids",
+    "city": "ekb",
+    "total": 180,
+    "near": 145,
+    "pct": 81,
+    "measured_at": "2026-12-14T06:00:10.432423+00:00"
+  },
+  {
+    "from_slug": "dental",
+    "to_slug": "kids",
+    "city": "moscow",
+    "total": 1720,
+    "near": 1481,
+    "pct": 86,
+    "measured_at": "2026-12-14T05:25:21.223369+00:00"
+  },
+  {
+    "from_slug": "fitness",
+    "to_slug": "clothes",
+    "city": "ekb",
+    "total": 87,
+    "near": 51,
+    "pct": 59,
+    "measured_at": "2026-12-14T05:55:40.723288+00:00"
+  },
+  {
+    "from_slug": "fitness",
+    "to_slug": "clothes",
+    "city": "moscow",
+    "total": 855,
+    "near": 450,
+    "pct": 53,
+    "measured_at": "2026-12-14T05:08:21.719547+00:00"
+  },
+  {
+    "from_slug": "fitness",
+    "to_slug": "coffee",
+    "city": "ekb",
+    "total": 87,
+    "near": 58,
+    "pct": 67,
+    "measured_at": "2026-12-14T05:55:32.643676+00:00"
+  },
+  {
+    "from_slug": "fitness",
+    "to_slug": "coffee",
+    "city": "moscow",
+    "total": 855,
+    "near": 659,
+    "pct": 77,
+    "measured_at": "2026-12-14T05:08:10.023391+00:00"
+  },
+  {
+    "from_slug": "fitness",
+    "to_slug": "spa",
+    "city": "ekb",
+    "total": 87,
+    "near": 12,
+    "pct": 14,
+    "measured_at": "2026-12-14T05:52:43.989278+00:00"
+  },
+  {
+    "from_slug": "fitness",
+    "to_slug": "spa",
+    "city": "moscow",
+    "total": 855,
+    "near": 160,
+    "pct": 19,
+    "measured_at": "2026-12-14T05:07:55.174692+00:00"
+  },
+  {
+    "from_slug": "flowers",
+    "to_slug": "cafe",
+    "city": "ekb",
+    "total": 194,
+    "near": 155,
+    "pct": 80,
+    "measured_at": "2026-12-14T06:07:41.898938+00:00"
+  },
+  {
+    "from_slug": "flowers",
+    "to_slug": "cafe",
+    "city": "moscow",
+    "total": 2204,
+    "near": 1925,
+    "pct": 87,
+    "measured_at": "2026-12-14T05:28:54.428207+00:00"
+  },
+  {
+    "from_slug": "flowers",
+    "to_slug": "salon",
+    "city": "ekb",
+    "total": 194,
+    "near": 163,
+    "pct": 84,
+    "measured_at": "2026-12-14T06:07:11.355694+00:00"
+  },
+  {
+    "from_slug": "flowers",
+    "to_slug": "salon",
+    "city": "moscow",
+    "total": 2204,
+    "near": 2001,
+    "pct": 91,
+    "measured_at": "2026-12-14T05:28:40.603502+00:00"
+  },
+  {
+    "from_slug": "furniture",
+    "to_slug": "repair",
+    "city": "ekb",
+    "total": 177,
+    "near": 2,
+    "pct": 1,
+    "measured_at": "2026-12-14T06:18:02.369234+00:00"
+  },
+  {
+    "from_slug": "furniture",
+    "to_slug": "repair",
+    "city": "moscow",
+    "total": 842,
+    "near": 167,
+    "pct": 20,
+    "measured_at": "2026-12-14T05:42:41.284655+00:00"
+  },
+  {
+    "from_slug": "kids",
+    "to_slug": "cafe",
+    "city": "ekb",
+    "total": 560,
+    "near": 331,
+    "pct": 59,
+    "measured_at": "2026-12-14T06:03:24.778231+00:00"
+  },
+  {
+    "from_slug": "kids",
+    "to_slug": "cafe",
+    "city": "moscow",
+    "total": 3556,
+    "near": 2772,
+    "pct": 78,
+    "measured_at": "2026-12-14T05:26:43.24731+00:00"
+  },
+  {
+    "from_slug": "kids",
+    "to_slug": "coffee",
+    "city": "ekb",
+    "total": 560,
+    "near": 281,
+    "pct": 50,
+    "measured_at": "2026-12-14T06:01:15.957541+00:00"
+  },
+  {
+    "from_slug": "kids",
+    "to_slug": "coffee",
+    "city": "moscow",
+    "total": 3556,
+    "near": 2467,
+    "pct": 69,
+    "measured_at": "2026-12-14T05:26:08.835451+00:00"
+  },
+  {
+    "from_slug": "kids",
+    "to_slug": "photo",
+    "city": "ekb",
+    "total": 560,
+    "near": 49,
+    "pct": 9,
+    "measured_at": "2026-12-14T06:02:17.095536+00:00"
+  },
+  {
+    "from_slug": "kids",
+    "to_slug": "photo",
+    "city": "moscow",
+    "total": 3556,
+    "near": 667,
+    "pct": 19,
+    "measured_at": "2026-12-14T05:26:22.460079+00:00"
+  },
+  {
+    "from_slug": "pet",
+    "to_slug": "coffee",
+    "city": "ekb",
+    "total": 141,
+    "near": 98,
+    "pct": 70,
+    "measured_at": "2026-12-14T06:10:03.666478+00:00"
+  },
+  {
+    "from_slug": "pet",
+    "to_slug": "coffee",
+    "city": "moscow",
+    "total": 1214,
+    "near": 864,
+    "pct": 71,
+    "measured_at": "2026-12-14T05:35:26.821879+00:00"
+  },
+  {
+    "from_slug": "pet",
+    "to_slug": "kids",
+    "city": "ekb",
+    "total": 141,
+    "near": 113,
+    "pct": 80,
+    "measured_at": "2026-12-14T06:13:45.293764+00:00"
+  },
+  {
+    "from_slug": "pet",
+    "to_slug": "kids",
+    "city": "moscow",
+    "total": 1214,
+    "near": 1016,
+    "pct": 84,
+    "measured_at": "2026-12-14T05:35:40.030216+00:00"
+  },
+  {
+    "from_slug": "photo",
+    "to_slug": "flowers",
+    "city": "ekb",
+    "total": 27,
+    "near": 18,
+    "pct": 67,
+    "measured_at": "2026-12-14T06:05:53.458906+00:00"
+  },
+  {
+    "from_slug": "photo",
+    "to_slug": "flowers",
+    "city": "moscow",
+    "total": 395,
+    "near": 320,
+    "pct": 81,
+    "measured_at": "2026-12-14T05:28:18.686759+00:00"
+  },
+  {
+    "from_slug": "photo",
+    "to_slug": "kids",
+    "city": "ekb",
+    "total": 27,
+    "near": 25,
+    "pct": 93,
+    "measured_at": "2026-12-14T06:05:25.297809+00:00"
+  },
+  {
+    "from_slug": "photo",
+    "to_slug": "kids",
+    "city": "moscow",
+    "total": 395,
+    "near": 327,
+    "pct": 83,
+    "measured_at": "2026-12-14T05:28:01.065522+00:00"
+  },
+  {
+    "from_slug": "photo",
+    "to_slug": "salon",
+    "city": "ekb",
+    "total": 27,
+    "near": 22,
+    "pct": 81,
+    "measured_at": "2026-12-14T06:04:28.564005+00:00"
+  },
+  {
+    "from_slug": "photo",
+    "to_slug": "salon",
+    "city": "moscow",
+    "total": 395,
+    "near": 371,
+    "pct": 94,
+    "measured_at": "2026-12-14T05:27:16.322548+00:00"
+  },
+  {
+    "from_slug": "repair",
+    "to_slug": "furniture",
+    "city": "ekb",
+    "total": 7,
+    "near": 2,
+    "pct": 29,
+    "measured_at": "2026-12-14T06:19:56.865232+00:00"
+  },
+  {
+    "from_slug": "repair",
+    "to_slug": "furniture",
+    "city": "moscow",
+    "total": 102,
+    "near": 39,
+    "pct": 38,
+    "measured_at": "2026-12-14T05:43:11.186686+00:00"
+  },
+  {
+    "from_slug": "salon",
+    "to_slug": "coffee",
+    "city": "ekb",
+    "total": 578,
+    "near": 417,
+    "pct": 72,
+    "measured_at": "2026-12-14T05:43:35.540251+00:00"
+  },
+  {
+    "from_slug": "salon",
+    "to_slug": "coffee",
+    "city": "moscow",
+    "total": 6571,
+    "near": 5365,
+    "pct": 82,
+    "measured_at": "2026-12-14T04:46:14.687415+00:00"
+  },
+  {
+    "from_slug": "salon",
+    "to_slug": "flowers",
+    "city": "ekb",
+    "total": 578,
+    "near": 368,
+    "pct": 64,
+    "measured_at": "2026-12-14T05:46:07.923721+00:00"
+  },
+  {
+    "from_slug": "salon",
+    "to_slug": "flowers",
+    "city": "moscow",
+    "total": 6571,
+    "near": 4924,
+    "pct": 75,
+    "measured_at": "2026-12-14T04:48:02.712744+00:00"
+  },
+  {
+    "from_slug": "salon",
+    "to_slug": "photo",
+    "city": "ekb",
+    "total": 578,
+    "near": 84,
+    "pct": 15,
+    "measured_at": "2026-12-14T05:43:47.744788+00:00"
+  },
+  {
+    "from_slug": "salon",
+    "to_slug": "photo",
+    "city": "moscow",
+    "total": 6571,
+    "near": 1801,
+    "pct": 27,
+    "measured_at": "2026-12-14T04:47:04.651259+00:00"
+  },
+  {
+    "from_slug": "salon",
+    "to_slug": "spa",
+    "city": "ekb",
+    "total": 578,
+    "near": 79,
+    "pct": 14,
+    "measured_at": "2026-12-14T05:44:28.594314+00:00"
+  },
+  {
+    "from_slug": "salon",
+    "to_slug": "spa",
+    "city": "moscow",
+    "total": 6571,
+    "near": 1631,
+    "pct": 25,
+    "measured_at": "2026-12-14T04:47:25.84757+00:00"
+  },
+  {
+    "from_slug": "spa",
+    "to_slug": "flowers",
+    "city": "ekb",
+    "total": 20,
+    "near": 14,
+    "pct": 70,
+    "measured_at": "2026-12-14T05:57:57.420185+00:00"
+  },
+  {
+    "from_slug": "spa",
+    "to_slug": "flowers",
+    "city": "moscow",
+    "total": 288,
+    "near": 218,
+    "pct": 76,
+    "measured_at": "2026-12-14T05:14:14.46478+00:00"
+  },
+  {
+    "from_slug": "spa",
+    "to_slug": "salon",
+    "city": "ekb",
+    "total": 20,
+    "near": 17,
+    "pct": 85,
+    "measured_at": "2026-12-14T05:57:46.566713+00:00"
+  },
+  {
+    "from_slug": "spa",
+    "to_slug": "salon",
+    "city": "moscow",
+    "total": 288,
+    "near": 281,
+    "pct": 98,
+    "measured_at": "2026-12-14T05:14:02.403996+00:00"
+  },
+  {
+    "from_slug": "yoga",
+    "to_slug": "coffee",
+    "city": "ekb",
+    "total": 89,
+    "near": 59,
+    "pct": 66,
+    "measured_at": "2026-12-14T05:57:10.933773+00:00"
+  },
+  {
+    "from_slug": "yoga",
+    "to_slug": "coffee",
+    "city": "moscow",
+    "total": 914,
+    "near": 714,
+    "pct": 78,
+    "measured_at": "2026-12-14T05:12:07.101426+00:00"
+  },
+  {
+    "from_slug": "yoga",
+    "to_slug": "spa",
+    "city": "ekb",
+    "total": 89,
+    "near": 12,
+    "pct": 13,
+    "measured_at": "2026-12-14T05:56:03.763288+00:00"
+  },
+  {
+    "from_slug": "yoga",
+    "to_slug": "spa",
+    "city": "moscow",
+    "total": 914,
+    "near": 181,
+    "pct": 20,
+    "measured_at": "2026-12-14T05:09:02.163562+00:00"
+  }
+]

@@ -47,3 +47,24 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
 
 # main.py читает API_HOST/API_PORT из settings — в compose API_HOST=0.0.0.0.
 CMD ["python", "main.py"]
+
+# --- Stage 3: test image ----------------------------------------------------
+# Dev venv (pytest, testcontainers) поверх runtime-слоя с libpango.
+FROM deps AS testdeps
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --group test
+
+FROM runtime AS test
+
+# `app` импортируется из /app/app; alembic.ini и migrations уже в runtime.
+ENV PYTHONPATH=/app
+
+COPY --from=testdeps /app/.venv /app/.venv
+COPY pyproject.toml ./
+COPY backend/tests ./tests
+
+# tests/ лежит в корне образа: database.py ищет alembic.ini по parents[2] → /app.
+# root нужен для записи в смонтированный docker.sock (testcontainers).
+USER root
+CMD ["pytest", "-x", "-q", "tests"]
