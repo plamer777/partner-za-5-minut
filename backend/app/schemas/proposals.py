@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.settings import CONTACT_LABELS
 
@@ -86,6 +86,33 @@ class ProposalCreate(BaseModel):
     font: ProposalFont = "sans"
     frame: ProposalFrame = "classic"
     to_business_contacts: PartnerContacts | None = None
+
+    @field_validator("offer_text")
+    @classmethod
+    def _offer_lowercase(cls, value: str) -> str:
+        """Partner-facing offer reads as a sentence continuation.
+
+        Args:
+            value: Raw typed offer.
+
+        Returns:
+            Same text with a lowercase first letter — interior capitals
+            (brand names) are kept.
+        """
+        return value[:1].lower() + value[1:] if value else value
+
+    @field_validator("coupon_text")
+    @classmethod
+    def _coupon_capitalized(cls, value: str | None) -> str | None:
+        """Client-facing coupon reads as a standalone phrase.
+
+        Args:
+            value: Raw typed coupon text.
+
+        Returns:
+            Same text with a capitalized first letter.
+        """
+        return value[:1].upper() + value[1:] if value else value
 
 
 class ProposalRespond(BaseModel):
