@@ -18,7 +18,7 @@ services:
     runtime: docker
     plan: free
     healthCheckPath: /api/health
-    startCommand: ./start.sh
+    dockerCommand: ./start.sh
     envVars:
       - key: DATABASE_URL
         fromDatabase:
