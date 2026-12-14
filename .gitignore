@@ -14,9 +14,7 @@ __pycache__/
 .env
 
 # Quality gate runtime state
-/.quality-gate/reports/
-/.quality-gate/cache/
-/.quality-gate/tmp/
+/.quality-gate/
 quality-gate.toml
 
 # IDE
